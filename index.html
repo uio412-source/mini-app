@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b0e14">
+<title>Mr. Hub</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root{
+    --bg:#0b0e14; --fg:#f2f5fb; --muted:#8b94a9; --hint:#6d768c;
+    --glass:rgba(255,255,255,.055); --glass-strong:rgba(255,255,255,.085);
+    --line:rgba(255,255,255,.09); --tile:rgba(255,255,255,.045);
+    --accent:#6b9bff; --accent2:#a78bfa; --up:#ff6470; --down:#5aa7ff;
+    --shadow:0 14px 44px rgba(0,0,0,.32);
+  }
+  [data-theme="light"]{
+    --bg:#eef2f8; --fg:#0f172a; --muted:#5d6b84; --hint:#7c879a;
+    --glass:rgba(255,255,255,.6); --glass-strong:rgba(255,255,255,.82);
+    --line:rgba(15,23,42,.08); --tile:rgba(255,255,255,.6);
+    --accent:#2563eb; --accent2:#7c3aed; --up:#dc2626; --down:#2563eb;
+    --shadow:0 10px 30px rgba(30,50,90,.10);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;min-height:100%}
+  body{
+    background:var(--bg); color:var(--fg);
+    font:15px/1.5 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard",system-ui,sans-serif;
+    letter-spacing:-.015em; padding:22px 16px calc(30px + env(safe-area-inset-bottom));
+  }
+  body::before{
+    content:""; position:fixed; inset:-20%; z-index:-1; pointer-events:none;
+    background:
+      radial-gradient(560px 420px at 88% -8%, rgba(107,155,255,.30), transparent 62%),
+      radial-gradient(520px 420px at -12% 22%, rgba(167,139,250,.22), transparent 64%),
+      radial-gradient(460px 380px at 60% 108%, rgba(80,200,170,.12), transparent 66%);
+  }
+  [data-theme="light"] body::before{opacity:.55}
+  .wrap{max-width:560px;margin:0 auto}
+  a{color:inherit;text-decoration:none}
+  button{font:inherit;color:inherit}
+
+  /* header */
+  header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin:2px 2px 18px}
+  .eyebrow{display:block;font-size:10.5px;font-weight:800;letter-spacing:.19em;color:var(--accent);
+    background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+  h1{margin:4px 0 0;font-size:24px;line-height:1.25;font-weight:800;letter-spacing:-.035em}
+  h1 span{font-weight:800}
+  .date{flex:none;margin-top:2px;padding:7px 11px;border-radius:999px;border:1px solid var(--line);
+    background:var(--glass);font-size:12px;font-weight:600;color:var(--muted);white-space:nowrap}
+
+  /* section head */
+  .sec{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:20px 3px 10px}
+  .sec h2{margin:0;font-size:14.5px;font-weight:800;letter-spacing:-.02em}
+  .sec small,.sec a{font-size:11.5px;color:var(--hint);font-weight:500}
+  .sec a{color:var(--accent);font-weight:600}
+
+  /* market */
+  .mgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+  .m{padding:13px 14px 12px;border-radius:18px;border:1px solid var(--line);background:var(--tile);
+    backdrop-filter:blur(16px) saturate(130%);-webkit-backdrop-filter:blur(16px) saturate(130%);}
+  .m:nth-child(5){grid-column:1/-1}
+  .m-name{display:flex;align-items:baseline;justify-content:space-between;gap:6px;font-size:12px;font-weight:700;color:var(--muted)}
+  .m-name em{font-style:normal;font-size:10.5px;font-weight:600;color:var(--hint);font-variant-numeric:tabular-nums}
+  .m-val{margin-top:5px;font-size:19px;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums;line-height:1.2}
+  .m-meta{display:flex;align-items:center;gap:8px;margin-top:4px;font-size:11.5px;font-weight:600;color:var(--hint);font-variant-numeric:tabular-nums}
+  .m-meta b{font-weight:700}
+  .up{color:var(--up)} .down{color:var(--down)}
+
+  /* shortcuts */
+  .links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+  .lk{display:flex;align-items:center;gap:11px;min-height:62px;padding:11px 13px;border-radius:18px;
+    border:1px solid var(--line);background:var(--tile);backdrop-filter:blur(16px) saturate(130%);-webkit-backdrop-filter:blur(16px) saturate(130%);
+    transition:transform .12s ease, background .12s ease}
+  .lk:active{transform:scale(.972);background:var(--glass-strong)}
+  .lk .ico{flex:none;width:38px;height:38px;border-radius:12px;display:grid;place-items:center;font-size:19px;
+    background:linear-gradient(145deg, color-mix(in srgb, var(--accent) 24%, transparent), color-mix(in srgb, var(--accent2) 16%, transparent));
+    border:1px solid color-mix(in srgb, var(--accent) 20%, transparent)}
+  .lk b{display:block;font-size:14px;font-weight:750;letter-spacing:-.02em}
+  .lk small{display:block;margin-top:1px;font-size:11px;color:var(--hint);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+  /* insights */
+  .panel{border-radius:22px;border:1px solid var(--line);background:var(--glass);backdrop-filter:blur(18px) saturate(140%);
+    -webkit-backdrop-filter:blur(18px) saturate(140%);box-shadow:var(--shadow);overflow:hidden}
+  .ins{padding:14px 15px 13px}
+  .ins + .ins{border-top:1px solid var(--line)}
+  .ins-top{display:flex;align-items:center;gap:8px;min-width:0}
+  .chip{flex:none;max-width:70%;padding:3px 8px;border-radius:7px;font-size:10.5px;font-weight:700;color:var(--accent);
+    background:color-mix(in srgb, var(--accent) 12%, transparent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ins-top time{margin-left:auto;flex:none;font-size:11px;color:var(--hint);font-weight:600;font-variant-numeric:tabular-nums}
+  .ins-title{display:block;margin-top:7px;font-size:14px;line-height:1.42;font-weight:750;letter-spacing:-.02em;
+    overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .ins-title:active{color:var(--accent)}
+  ol.lines{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:4px;counter-reset:ln}
+  ol.lines li{position:relative;padding-left:18px;font-size:12.5px;line-height:1.5;color:var(--muted);
+    counter-increment:ln;overflow-wrap:anywhere;word-break:keep-all}
+  ol.lines li::before{content:counter(ln);position:absolute;left:0;top:1px;width:13px;height:13px;border-radius:5px;
+    display:grid;place-items:center;font-size:9px;font-weight:800;color:var(--accent);
+    background:color-mix(in srgb, var(--accent) 13%, transparent);font-variant-numeric:tabular-nums}
+  .note{margin:10px 4px 0;font-size:11.5px;color:var(--hint);line-height:1.5}
+  .note button{background:none;border:1px solid var(--line);border-radius:8px;padding:4px 9px;font-size:11.5px;font-weight:600;cursor:pointer;margin-left:6px}
+  .sk{position:relative;overflow:hidden;color:transparent!important}
+  .sk::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,var(--glass-strong),transparent);animation:sh 1.3s infinite}
+  @keyframes sh{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+  footer{margin:22px 0 0;text-align:center;font-size:11px;color:var(--hint);line-height:1.7}
+  @media (min-width:430px){ .m-val{font-size:21px} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <span class="eyebrow">MR. HUB</span>
+      <h1><span id="name">안현정</span>님</h1>
+    </div>
+    <span class="date" id="date">–</span>
+  </header>
+
+  <div class="sec"><h2>시장 한눈에</h2><small id="idx-at"></small></div>
+  <div class="mgrid" id="market">
+    <div class="m sk" style="height:86px"></div><div class="m sk" style="height:86px"></div>
+    <div class="m sk" style="height:86px"></div><div class="m sk" style="height:86px"></div>
+    <div class="m sk" style="height:86px"></div>
+  </div>
+
+  <div class="sec"><h2>바로가기</h2><small>Mr. Cards · Travel · Stocks</small></div>
+  <div class="links" id="links"></div>
+
+  <div class="sec"><h2>인사이트 최신 요약</h2><a href="https://mr-series.pages.dev/insights" target="_blank" rel="noopener">전체 보기 →</a></div>
+  <div class="panel" id="insights">
+    <div class="ins"><div class="sk" style="height:90px"></div></div>
+  </div>
+
+  <footer>
+    <div id="foot">Mr. Hub · Telegram Mini App</div>
+  </footer>
+</div>
+
+<script>
+(() => {
+  const $ = (s) => document.querySelector(s);
+  const SITE = 'https://mr-series.pages.dev/';
+  const BASES = [SITE, 'https://uio412-source.github.io/my-website/'];
+  const tg = (window.Telegram && window.Telegram.WebApp) || null;
+
+  /* ---------- telegram shell ---------- */
+  const light = !!(tg && tg.colorScheme === 'light');
+  if (light) document.documentElement.dataset.theme = 'light';
+  $('#name').textContent = '안현정';
+  if (tg) {
+    try { tg.ready(); tg.expand(); } catch (e) {}
+    const u = tg.initDataUnsafe && tg.initDataUnsafe.user;
+    if (u && u.first_name) $('#name').textContent = u.first_name;
+    try { tg.setHeaderColor(light ? '#eef2f8' : '#0b0e14'); } catch (e) {}
+    try { tg.setBackgroundColor(light ? '#eef2f8' : '#0b0e14'); } catch (e) {}
+    try { tg.BackButton && tg.BackButton.hide(); } catch (e) {}
+  }
+  const d0 = new Date();
+  $('#date').textContent = d0.toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'short' });
+
+  /* ---------- helpers ---------- */
+  async function getJson(path) {
+    let lastErr;
+    for (const base of BASES) {
+      try {
+        const r = await fetch(base + path, { cache: 'no-cache' });
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return await r.json();
+      } catch (e) { lastErr = e; }
+    }
+    throw lastErr;
+  }
+  const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+  const num = (v, digits = 2) => new Intl.NumberFormat('ko-KR', { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(v);
+  const dtShort = (s) => { if (!s) return ''; const [, m, d] = s.slice(0, 10).split('-'); return `${+m}.${+d}`; };
+  const kstStamp = (s) => {
+    if (!s) return '';
+    try {
+      const dt = new Date(s.replace(' UTC', 'Z').replace(' ', 'T'));
+      return new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).format(dt) + ' 기준';
+    } catch (e) { return ''; }
+  };
+
+  /* ---------- shortcuts ---------- */
+  const LINKS = [
+    { ico: '💳', t: '카드 검색', s: '혜택·연회비 비교', h: SITE + 'paymorevent/#cards' },
+    { ico: '🔔', t: '카드사 이벤트', s: 'D-day 마감 한눈에', h: SITE + 'paymorevent/#events' },
+    { ico: '🪪', t: '내 카드', s: '내 카드 혜택 모아보기', h: SITE + 'paymorevent/#mine' },
+    { ico: '📈', t: '증시 인사이트', s: '유튜브 5채널 요약', h: SITE + 'insights' },
+    { ico: '🇺🇸', t: '미국 증시', s: '지표·차트·관심종목', h: SITE + 'ungjup' },
+    { ico: '✈️', t: '여행', s: '환율·해외결제 혜택', h: SITE + 'travel/' },
+  ];
+  const linksBox = $('#links');
+  for (const l of LINKS) {
+    const a = el('a', 'lk'); a.href = l.h; a.target = '_blank'; a.rel = 'noopener';
+    a.append(el('span', 'ico', l.ico));
+    const tx = el('span'); tx.append(el('b', null, l.t), el('small', null, l.s));
+    a.append(tx); linksBox.append(a);
+  }
+
+  /* ---------- market ---------- */
+  function renderMarket(d) {
+    const box = $('#market'); box.textContent = '';
+    const want = ['qqq', 'spy', 'gld', 'ks200', 'btc'];
+    let assets = want.map((id) => (d.assets || []).find((a) => a.id === id)).filter(Boolean);
+    if (assets.length < 3) assets = (d.assets || []).slice(0, 6);
+    for (const a of assets) {
+      const l = a.last || {};
+      const card = el('div', 'm');
+      const top = el('div', 'm-name'); top.append(el('span', null, a.name || a.id), el('em', null, dtShort(l.date)));
+      const val = el('div', 'm-val', a.unit === '$' ? '$' + num(l.close) : num(l.close));
+      const meta = el('div', 'm-meta');
+      if (typeof l.change === 'number') {
+        const pct = l.change * 100;
+        meta.append(el('b', pct >= 0 ? 'up' : 'down', (pct >= 0 ? '+' : '') + pct.toFixed(2) + '%'));
+      }
+      if (typeof l.rsi === 'number') meta.append(el('span', null, 'RSI ' + l.rsi.toFixed(1)));
+      card.append(top, val, meta); box.append(card);
+    }
+    if (!assets.length) box.append(el('p', 'note', '시장 지표를 불러오지 못했어요.'));
+    $('#idx-at').textContent = kstStamp(d.updated);
+  }
+
+  /* ---------- insights ---------- */
+  function renderInsights(d) {
+    const box = $('#insights'); box.textContent = '';
+    const rows = [];
+    for (const c of (d.channels || [])) for (const it of (c.items || [])) rows.push({ ...it, channel: c.name || c.key });
+    rows.sort((a, b) => String(b.date).localeCompare(String(a.date)));
+    const seen = new Set(); const top = [];
+    for (const r of rows) { if (seen.has(r.id)) continue; seen.add(r.id); top.push(r); if (top.length === 3) break; }
+    if (!top.length) { box.append(el('p', 'note', '요약을 불러오지 못했어요.')); return; }
+    for (const it of top) {
+      const art = el('article', 'ins');
+      const head = el('div', 'ins-top'); head.append(el('span', 'chip', it.channel), el('time', null, dtShort(it.date)));
+      const a = el('a', 'ins-title', it.title || '');
+      a.href = 'https://www.youtube.com/watch?v=' + encodeURIComponent(it.id); a.target = '_blank'; a.rel = 'noopener';
+      art.append(head, a);
+      const lines = Array.isArray(it.summary) ? it.summary.slice(0, 4) : [];
+      if (lines.length) {
+        const ol = el('ol', 'lines');
+        for (const ln of lines) ol.append(el('li', null, ln));
+        art.append(ol);
+      }
+      box.append(art);
+    }
+  }
+
+  /* ---------- boot ---------- */
+  const fail = (msg) => { $('#foot').textContent = msg + ' · Mr. Hub'; };
+  getJson('data/ungjup/index.json').then(renderMarket).catch(() => {
+    $('#market').textContent = ''; $('#market').append(el('p', 'note', '시장 지표를 불러오지 못했어요.'));
+  });
+  getJson('data/ungjup/youtube_live.json').then(renderInsights).catch(() => {
+    const box = $('#insights'); box.textContent = ''; box.append(el('p', 'note', '요약을 불러오지 못했어요.'));
+  });
+  window.addEventListener('error', () => fail('일부 데이터를 불러오지 못했어요'));
+})();
+</script>
+</body>
+</html>
