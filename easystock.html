@@ -1,0 +1,675 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'sha256-KUbq7SjqeIev18qzXJ3sjOmskQE6QxoWeLX2sP9c+Zc=' 'sha256-JKmua6FOttywkkHZ8xNQyHnmFXbkWKTU0mB7iP5WJKk=' https://telegram.org;style-src 'unsafe-inline';connect-src 'self';img-src 'self' data:;base-uri 'none';form-action 'none'">
+<title>이지스탁</title>
+<style>
+:root{color-scheme:light;--g:light-dark(rgba(255,255,255,.66),rgba(255,255,255,.08));--h:light-dark(#4b5565,#a8b3c4);--b:light-dark(#fff,#33405a);--i:light-dark(#1c2330,#edf1f7);--u:light-dark(#c81e1e,#ff7b7b);--d:light-dark(#2563eb,#7ea8ff);--a:light-dark(#6250d6,#9085e9)}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{color:var(--i);font:700 15px/20px system-ui,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;font-variant-numeric:tabular-nums;background:linear-gradient(165deg,light-dark(#dfe8ff,#1d2a4d),light-dark(#f9fbfe,#11151c) 46%,light-dark(#f1e9ff,#271f40)) fixed;-webkit-tap-highlight-color:transparent;overflow-x:hidden}
+main{max-width:560px;margin:auto;padding:calc(10px + env(safe-area-inset-top)) 0 calc(20px + env(safe-area-inset-bottom))}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit;min-height:44px;padding:0 14px;border:0;background:none;transition:transform .15s}
+button:active{transform:scale(.95)}
+:focus-visible{outline:3px solid var(--a);outline-offset:-3px;border-radius:15px}
+small{display:block;color:var(--h);font:400 12px/17px system-ui,sans-serif}
+#who{display:flex;align-items:center;gap:10px;width:calc(100% - 24px);margin:0 12px 10px;padding:8px 14px 8px 8px;border-radius:18px;background:var(--g);text-align:left}
+#face{flex:none;width:96px;height:96px}
+#say{flex:1;min-width:0;font-size:14px;line-height:21px;font-weight:600;word-break:keep-all;overflow-wrap:anywhere}
+.p{position:relative;display:flex;margin:0 12px 10px;padding:3px;border-radius:18px;background:var(--g)}
+.p button{position:relative;flex:1;min-width:0;padding:0}
+.p s{position:absolute;left:3px;top:3px;bottom:3px;border-radius:15px;background:var(--b);box-shadow:0 2px 8px rgba(30,50,100,.16);transition:transform .4s cubic-bezier(.3,1.25,.5,1)}
+#acc{display:flex;gap:8px;margin:0 0 8px;padding:2px 12px;overflow-x:auto;scrollbar-width:none}
+#acc button{flex:none;border-radius:15px;background:var(--g);white-space:nowrap}
+#acc .o{background:var(--b);box-shadow:0 2px 8px rgba(30,50,100,.16)}
+#sum{margin:0 16px 10px}
+#sum b{font-size:30px;line-height:38px;letter-spacing:-.5px}
+#sum div{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:13px}
+#sum i{font-style:normal}
+.up{color:var(--u)}.dn{color:var(--d)}
+.warn{margin:0 12px 10px;padding:9px 13px;border-radius:15px;background:light-dark(#fff1dc,#4a3413);font-size:13px;word-break:keep-all}
+.list{margin:0 12px;border-radius:18px;background:var(--g)}
+.list div{display:flex;justify-content:space-between;align-items:center;min-height:52px;padding:6px 14px}
+.list div span{text-align:right}
+#empty{margin:28vh 24px 0;text-align:center;word-break:keep-all}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<script>// 버튼 주소의 '#d=…'에 실려 온 잔고 자료를 읽고 곧바로 주소에서 지움.
+// 반드시 텔레그램 스크립트(telegram-web-app.js)보다 먼저 실행할 것: 그 스크립트는 '#' 뒤의 값을 모두 세션 저장소에 적어 둠.
+const PRIVATE = (() => {
+  const all = location.hash.slice(1).split('&'), mine = all.filter((x) => x.startsWith('d=')), rest = all.filter((x) => !x.startsWith('d=')).join('&');
+  if (mine.length) history.replaceState(null, '', location.pathname + (rest && '#' + rest));
+  const read = async () => {
+    const m = mine.length === 1 && /^d=([\w-]{4,12000})$/.exec(mine[0]);
+    if (!m) return null;
+    const bytes = Uint8Array.from(atob(m[1].replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+    const text = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+    return text.length < 60000 ? text : null;
+  };
+  // 주소는 누구나 만들 수 있음. 화면에 넣을 글은 글자·숫자·몇 가지 부호만 남기고 태그, 따옴표, HTML 부호 표기는 버림
+  const clean = (x) => {
+    if (typeof x === 'string') return x.replace(/&(?=[\w#]+;)/g, '').replace(/[^\p{L}\p{N} .,:;·+\-%()/~$₩&!?▲▼●]/gu, '');
+    if (Array.isArray(x)) return x.map(clean);
+    if (x && typeof x === 'object') return Object.fromEntries(Object.entries(x).map(([k, v]) => [clean(k), clean(v)]));
+    return typeof x === 'number' && isFinite(x) ? x : null;
+  };
+  return { text: read().catch(() => null), clean };   // text가 null이면 빈 화면 문구를 보일 것
+})();
+</script>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+</head>
+<body>
+<main>
+<button id="who" hidden type="button" aria-label="이지윤의 말 다시 보기"><span id="face"></span><span id="say" aria-live="polite"></span></button>
+<nav class="p" id="tab" hidden></nav>
+<section id="mine" hidden><div id="acc"></div><div id="sum"></div><div id="hold"></div><div class="list" id="park" hidden></div></section>
+<section id="chart" hidden><p class="warn" hidden></p><div class="s"></div></section>
+<section id="news" hidden><p class="warn" hidden></p><div class="s"></div></section>
+<p id="empty" hidden>텔레그램에서 버튼을 다시 눌러 주세요.</p>
+</main>
+<script>const SCREENS={chart:{html:"<style>\nbody{margin:0}\n.w{user-select:none;--g:light-dark(rgba(255,255,255,.66),rgba(255,255,255,.08));--h:light-dark(#4b5565,#a8b3c4);padding:12px 0;overflow:hidden;color:light-dark(#1c2330,#edf1f7);font:700 15px/20px system-ui,sans-serif;font-variant-numeric:tabular-nums;background:linear-gradient(165deg,var(--t),light-dark(#f9fbfe,#11151c) 46%,light-dark(#f1e9ff,#271f40))}\n.z0{--t:light-dark(#dfe8ff,#1d2a4d)}\n.z1{--t:light-dark(#ffe3ef,#452338)}\n.z2{--t:light-dark(#ffc6de,#6a1f44)}\n.r{position:relative;display:flex;text-align:center}\n.r *{flex:1}\n.p{position:relative;margin:0 12px;padding:3px;border-radius:18px;background:var(--g)}\n.p s{position:absolute;left:3px;top:3px;bottom:3px;border-radius:15px;background:light-dark(#fff,#33405a);box-shadow:0 2px 8px rgba(30,50,100,.16);transition:transform .4s cubic-bezier(.3,1.25,.5,1)}\nbutton{font:inherit;color:inherit;height:44px;padding:0;background:none;border:0;transition:transform .15s}\nbutton:active{transform:scale(.94)}\n#cn button{height:30px;font-size:13px}\nsmall{display:block;color:var(--h);font:400 11px/16px system-ui;white-space:nowrap}\n#cp{padding:12px 16px 0}\n#cp small{font-size:13px}\n#cp b{margin-right:8px;font-size:32px;line-height:40px}\n#cz{display:inline-block;padding:4px 11px;border-radius:14px;font-size:13px;background:var(--g)}\ni{display:inline-block;width:8px;height:8px;margin-right:6px;border-radius:9px}\n#cg{position:relative;height:304px;margin:4px 0;touch-action:none;transition:opacity .3s}\ncanvas{width:100%;height:304px}\n#cl{position:absolute;left:16px;top:198px}\n#cl small{display:inline}\n#cd{position:absolute;margin:-4px;box-shadow:0 0 0 2px light-dark(#fff,#11151c)}\n#cd s{display:block;height:8px;border-radius:9px;background:inherit;animation:p 2s infinite}\n@keyframes p{to{transform:scale(3.4);opacity:0}}\n#cx{position:absolute;top:0;right:0;height:284px;border-left:1px solid #8a94a6;background:light-dark(rgba(249,251,254,.66),rgba(17,21,28,.6));opacity:0;transition:opacity .2s}\n#cs{padding:10px 8px 0}\n#cs i{width:12px;height:3px;margin:0 4px 3px 0}\n#cn button{height:44px}.w{background:none}</style><div id=\"cw\"><div class=\"p\" id=\"ct\"><s></s><div class=\"r\"></div></div><div id=\"cp\"></div><div id=\"cg\"><canvas></canvas><div id=\"cl\"></div><div id=\"cx\"></div><i id=\"cd\"><s></s></i></div><div class=\"p\" id=\"cn\"><s></s><div class=\"r\"></div></div><div class=\"r\" id=\"cs\"></div></div>",run(TelegramWidget,ROOT){
+{
+const $=i=>ROOT.querySelector(i),H=(i,h)=>$(i).innerHTML=h,T=TelegramWidget,M={},PH=190,LY=222,LB=284,G=$('canvas').getContext('2d'),J=252;
+let Y,name,u,pre,suf,d0,n,w,c,s,q,g,l,say,X,avg,K,C,S,L,Z,R,U,A,E,N=J,at=0,ms='',wait,v,W,P,O,Q,B,t0,lo,hi,ink,fog;
+const fmt=v=>pre+v.toFixed(v<1e3&&u<.5?2:0).replace(/\B(?=(\d{3})+(?!\d))/g,',')+suf,
+cls=l=>l<400?0:l<900?1:2,
+col=(c,t)=>`<span style="color:${P[c]}">${t}</span>`,
+sign=r=>col(r>0?3:4,(r>0?'▲':'▼')+Math.abs(r).toFixed(2)+'%'),
+Fy=v=>PH-24-(PH-46)*(v-lo)/(hi-lo),
+Fl=v=>LB-v*(LB-LY)/1e3,
+px=i=>(i-v)*(W-9)/(n-1-v),
+// 글자로 줄여 온 자료 풀기. 종가 차이, 200일선, 줍줍LV와 음영만 오고 나머지는 여기서 계산
+load=t=>{
+ const [h,b,z]=t.split('\n'),a=JSON.parse(h),r=JSON.parse(z);let i,d,e,p=0;
+ const one=()=>(e=b.charCodeAt(p++)-35)-(e>57),two=()=>one()*91+one();
+ if(r[0]!=a[0])return;
+ [Y,name,u,pre,suf,d0,n,w,c,s,q,g,l,say,X]=a;[,avg,K]=r;
+ M[Y]=t;C=[c];S=[];L=[];Z=[];R=[];U=[];A=[];E=[];
+ for(i=1;i<n;i++)C[i]=c+=(two()-4140)*u;
+ for(i=w;i<n;i++)S[i]=s+=(one()-45)*q;
+ for(i=w;i<n;i++)d=two(),L[i]=d%1001,Z[i]=(d/1001|0)%3;
+ for(i=1;i<n;i++){
+  d=C[i]-C[i-1];p=13*(g*67/33-l);
+  U[i]=Math.min(S[i],C[i-1]-(p>0?p:p*33/67));
+  g=(g*13+Math.max(d,0))/14;l=(l*13+Math.max(-d,0))/14;
+  R[i]=100*g/(g+l);
+  for(d=p=0;d<20;)p+=C[i-d++];
+  A[i]=p/20
+ }
+ for(d=0;E.length<n;d++){e=new Date(+new Date(d0)+d*864e5);if(!X||e.getUTCDay()%6&&!X.includes(d))E.push(e.toISOString().slice(2,10).replace(/-/g,'.'))}
+ return 1
+},
+dot=(x,y)=>$('#cd').style.cssText=`left:${x}px;top:${y}px;background:${P[cls(L[at||n-1])]}`,
+// 숫자들. 손가락을 대면 그날 값
+head=()=>{
+ const i=at||n-1,c=C[i],l=L[i],z=Z[i];
+ $('#cw').className='w z'+z;
+ H('#cp',`<small>${name} · ${E[i]}</small><b>${fmt(c)}</b>${sign((c/C[i-1]-1)*100)}<br><span id="cz"><i style="background:${P[[8,9,2][z]]}"></i>${ms||['평상시','줍줍 구간','진한 줍줍 구간'][z]+(at?'':' · '+say)}</span>`);
+ H('#cl',`<small>줍줍LV</small> ${col(cls(l),l)} <small>${['평온','조정','깊은 조정','줍줍권'][(l>399)+(l>699)+(l>899)]}</small>`);
+ H('#cs',[['','RSI',Math.round(R[i])],[6,'20일선',sign((c/A[i]-1)*100)],[7,'200일선',sign((c/S[i]-1)*100)],[9,'줍줍라인',fmt(U[i])]].map(([a,b,c])=>`<div><small>${a&&`<i style="background:${P[a]}"></i>`}${b}</small>${c}</div>`).join(''));
+ $('#cx').style.cssText=`left:${px(i)}px;opacity:${+!!at}`;
+ dot(px(i),Fy(c))
+},
+bar=(i,a,k)=>{
+ H(i+' .r',a.map(v=>`<button data-g="${v[0]}">${v[1]}</button>`).join(''));
+ $(i+' s').style.cssText=`width:calc((100% - 6px)/${a.length});transform:translateX(${a.findIndex(v=>v[0]==k)*100}%)`
+},
+grad=(x,a,b,c)=>{const g=G.createLinearGradient(0,a,x,b);c.forEach((c,i,a)=>g.addColorStop(i/(a.length-1),c));return g},
+paint=()=>{
+ const e=Math.min(1,(Date.now()-t0)/(O?450:1200)),f=1-(1-e)**3,x=i=>i*(W-9)/(J-1),
+ // 줍줍라인(3)은 200일선보다 아래일 때만, 끊어서
+ line=(k,c,w)=>{G.beginPath();for(let i=0;i<J;i++)G[k==3&&(i%5>2||B[3][i]-B[1][i]<1)?'moveTo':'lineTo'](x(i),B[k][i]);G.strokeStyle=c;G.lineWidth=w;G.stroke()},
+ under=(y,c)=>{G.lineTo(W-9,y);G.lineTo(0,y);G.fillStyle=c;G.fill()},
+ text=(t,x,y)=>G.fillText(t,Math.max(34,Math.min(W-34,x)),y);
+ let i,k;
+ B=Q.map((q,k)=>q.map((q,i)=>O?O[k][i]+(q-O[k][i])*f:q));
+ G.clearRect(0,0,W,304);G.save();
+ G.beginPath();G.rect(0,0,O?W:W*f,304);G.clip();
+ G.lineJoin='round';
+ // 종가 아래: 은은한 보라, 음영이 든 날은 분홍. 아래로 갈수록 바탕색에 묻힘
+ line(0,ink,2);under(PH,fog);G.fillStyle=grad(0,20,PH,[P[10],P[11]]);G.fill();G.fillStyle=fog;G.fillRect(0,PH,W-9,4);
+ line(1,P[7],1.4);line(2,P[6],1.4);line(3,P[9],1.4);line(0,ink,2);
+ // 줍줍LV: 높이에 따라 색이 바뀜
+ k=grad(0,LB,LY,[...Array(21)].map((_,i)=>P[cls(i*50)||8]));
+ line(4,k,1.6);G.globalAlpha=.2;under(LB,k);
+ G.fillStyle=P[2];G.fillRect(0,Fl(900),W,2);
+ G.restore();
+ G.font='11px system-ui';G.textAlign='center';G.fillStyle=P[5];
+ for(i=v+1,k=-30;i<n;i++)if(E[i][4]!=E[i-1][4]&&px(i)-k>44&&px(i)<W-14)k=px(i),text(+E[i].slice(3,5)+'월',k,299);
+ text('최고 '+fmt(hi),px(C.indexOf(hi,v)),Fy(hi)-8);
+ text('최저 '+fmt(lo),px(C.indexOf(lo,v)),Fy(lo)+16);
+ if(!at)i=O?J-1:f*(J-1)|0,dot(x(i),B[0][i]);
+ if(e<1)requestAnimationFrame(paint)
+},
+draw=()=>{
+ const dk=T.colorScheme=='dark';
+ P=(dk?['#edf1f7','#9085e9','#f06292','#ff7b7b','#7ea8ff','#a8b3c4']:['#1c2330','#6250d6','#c2185b','#c81e1e','#2563eb','#4b5565']).concat('#eda66f','#7fabe6','#8fb0dc','#f27ba8',dk?['rgba(17,21,28,0)','rgba(17,21,28,.8)']:['rgba(249,251,254,0)','rgba(249,251,254,.8)']);
+ W=$('#cg').offsetWidth;v=Math.max(w,n-N);
+ const c=G.canvas,k=[...Array(J).keys()].map(k=>v+(n-1-v)*k/(J-1));
+ c.width=W*3;c.height=912;G.scale(3,3);
+ lo=Math.min(...C.slice(v));hi=Math.max(...C.slice(v));
+ O=B;
+ Q=[[C,Fy],[S,Fy],[A,Fy],[U,Fy],[L,Fl]].map(([a,f])=>k.map(p=>{const i=p|0;return f(a[i]+(p>i?a[i+1]-a[i]:0)*(p-i))}));
+ ink=grad(W,0,0,k.map(p=>P[cls(L[Math.round(p)])]));
+ fog=grad(W,0,0,k.map(p=>['rgba(110,95,220,.2)','rgba(255,77,148,.4)','rgba(255,77,148,.8)'][Z[Math.round(p)]]));
+ t0=Date.now();paint();
+ $('#ct').style.display=K[1]?'':'none';
+ bar('#ct',K.map(v=>[v[0],`<small>${v[1]}</small>`+col(cls(v[2]),v[2])]),wait||Y);
+ bar('#cn',[[63,'3개월'],[126,'6개월'],[J,'1년']],N);
+ $('#cg').style.opacity=wait?.35:1;
+ head()
+},
+got=()=>{try{if(load(T.publicData+T.chatData)){if(!wait||wait==Y)wait=0,ms='';draw();return 1}}catch(e){}},
+fail=m=>{if(wait&&got(),wait)wait=0,ms=m||'다시 눌러 주세요',draw()},
+move=e=>{
+ const i=Math.max(v+1,Math.min(n-1,Math.round(v+(n-1-v)*T.x(e)/(W-9))));
+ if(i!=at){if(at&&Z[at]!=Z[i])T.HapticFeedback?.selectionChanged();at=i;head()}
+},
+up=()=>{at=0;head()};
+// 단추: 기간은 바로, 다른 자산은 봇에게 부탁. 봇이 이 메시지의 자료를 통째로 바꿔 주면 got()이 그림. 한 번 받은 것은 다시 부탁하지 않음
+TelegramWidget.G=y=>{
+ if(wait)return;
+ at=0;ms='';
+ if(M[y])load(M[y]);
+ else if(K.some(v=>v[0]==y))wait=y,ms='불러오는 중',T.request('c|'+y).then(r=>setTimeout(fail,r.result?0:4e3,r.result),()=>fail());
+ else N=+y;
+ draw()
+};
+['down','move','up','cancel','leave'].map((k,i)=>$('#cg').addEventListener('pointer'+k,i<2?move:up));
+if(got())for(const k of['publicData','chatData','theme'])T.onEvent(k+'Changed',k[5]?got:draw);
+else H('#cp','메뉴에서 다시 열어 주세요')
+}
+}},
+holdings:{html:"<style>\nbody{margin:0}\n.w{--g:light-dark(rgba(255,255,255,.66),rgba(255,255,255,.08));--h:light-dark(#4b5565,#a8b3c4);--b:light-dark(#fff,#33405a);--0:light-dark(#5a7aa8,#8fb0dc);--1:light-dark(#6250d6,#9085e9);--2:light-dark(#c2185b,#f06292);--3:light-dark(#c81e1e,#ff7b7b);--4:light-dark(#2563eb,#7ea8ff);position:relative;min-height:470px;overflow:hidden;user-select:none;color:light-dark(#1c2330,#edf1f7);font:700 15px/20px system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}\n.z{background:linear-gradient(165deg,var(--t),light-dark(#f9fbfe,#11151c) 46%,light-dark(#f1e9ff,#271f40))}\n.z0{--t:light-dark(#dfe8ff,#1d2a4d)}\n.z1{--t:light-dark(#ffe3ef,#452338)}\n.z2{--t:light-dark(#ffc6de,#6a1f44)}\n.z3{--t:light-dark(#ffe6dd,#47281f)}\n.r{position:relative;display:flex;text-align:center}\n.r *{flex:1;min-width:0}\n.p{margin:0 12px;padding:3px;position:relative;border-radius:18px;background:var(--g)}\n.p s{position:absolute;left:3px;top:3px;bottom:3px;border-radius:15px;background:var(--b);box-shadow:0 2px 8px rgba(30,50,100,.16);transition:transform .4s cubic-bezier(.3,1.25,.5,1)}\nbutton{font:inherit;color:inherit;height:44px;padding:0;background:none;border:0;transition:transform .15s}\nbutton:active{transform:scale(.95)}\nsmall{display:block;color:var(--h);font:400 11px/16px system-ui}\n#c{padding-top:12px;transition:transform .5s}\n.o #c{transform:scale(.92)}\n#t button{font-size:14px}\n#n button{height:30px;font-size:13px}\n.n{padding:10px 16px 8px}\n.n>b{margin-right:8px;font-size:32px;line-height:38px}\n.b{display:flex;align-items:center;gap:4px;margin:0 16px 10px}\n.b i{height:6px;border-radius:9px;transition:flex .5s}\n#l{margin:8px 12px 0;padding:4px 0;border-radius:18px;background:var(--g);overflow:hidden;touch-action:none;transition:height .4s}\n#y{padding:7px 0 0;text-align:center}\n.e{display:flex;align-items:center;gap:9px;width:100%;height:42px;padding:0 11px;text-align:left}\n#l .e{animation:e .4s backwards}\n@keyframes e{from{opacity:0;transform:translateY(14px)}}\n.e u{width:34px;font-size:10px;line-height:34px;text-align:center;text-decoration:none;border-radius:12px}\n.e div{flex:1;overflow:hidden;text-overflow:ellipsis}\n.e svg+div{flex:none;min-width:86px;text-align:right}\nsvg{fill:none;stroke-width:1.6}\n.e svg{width:48px;height:24px}\n#g{justify-content:center}\n#g button{flex:none;width:36px;height:28px}\n#g i{display:block;width:6px;height:6px;margin:auto;border-radius:9px;background:var(--h)}\n#d{position:absolute;left:0;right:0;top:0;bottom:0;padding-top:8px;transform:translateY(102%);transition:transform .5s cubic-bezier(.2,.9,.3,1)}\n.o #d{transform:none}\n#v{height:180px;overflow:hidden;animation:v 1s}\n@keyframes v{from{width:0}}\n#q{height:10px;margin:8px 16px 4px;border-radius:9px;background:linear-gradient(90deg,#8fb0dc,#9085e9 60%,#c2185b)}\n#q i{position:relative;top:-4px;display:block;width:12px;height:12px;border:3px solid #c2185b;border-radius:9px;background:#fff;transition:margin 1s cubic-bezier(.3,1.2,.5,1)}\n.k{gap:8px;margin:8px 12px}\n.k>*{height:auto;padding:7px 0;border-radius:15px;background:var(--g);font-size:13px}\n.e{height:48px}#n button{height:44px}#g button{width:44px;height:44px}#k button{display:none}.w{background:none}.z0,.z1,.z2,.z3{--t:transparent}#d.z{background:light-dark(#f9fbfe,#171d29)}#c{padding-top:0}@media(max-width:350px){#t button{font-size:11px;letter-spacing:-.3px}}</style><div id=\"w\"><div id=\"c\"><div class=\"p\" id=\"t\"><s></s><div class=\"r\"></div></div><div class=\"n\" id=\"p\"></div><div class=\"b\" id=\"b\"></div><div class=\"p\" id=\"n\"><s></s><div class=\"r\"></div></div><div id=\"l\"></div><small id=\"y\"></small><div class=\"r\" id=\"g\"></div></div><div id=\"d\"></div></div>",run(TelegramWidget,ROOT){
+{
+const $=i=>ROOT.querySelector(i),H=(i,h)=>$(i).innerHTML=h,T=TelegramWidget,M=7,B='줍줍',Z=['평상시',B,'진한 '+B];
+let F,D,p=0,o=0,g=0,V=0,t0,S,s,q,x0,mv;
+const num=n=>{let v=0;while(n--){const e=s.charCodeAt(q++)-35;v=v*91+e-(e>57)}return v},
+many=(n,k)=>Array(n).fill().map(_=>num(k)),
+won=v=>Math.round(v).toString().replace(/\B(?=(\d{3})+(?!\d))/g,',')+'원',
+col=(c,t)=>`<span style="color:var(--${c})">${t}</span>`,
+sign=(r,t)=>!isFinite(r)?'–':(t=t||Math.abs(r).toFixed(r*r<100?2:1)+'%',r?col(r>0?3:4,(r>0?'▲':'▼')+t):t),
+sum=(a,k)=>a.reduce((s,x)=>s+x[k],0),
+gain=(c,w,r)=>`<small>${c?`넣은 돈 ${won(c)} · 번 돈 <b>${sign(w,won(Math.abs(w))+(r||''))}</b>`:'평단을 아직 몰라요'}</small>`,
+lv=l=>col(l<400?0:l<900?1:2,'LV '+(l||'없음')),
+zone=z=>z?col(2,'● '+Z[z]):Z[0],
+tile=(x,t)=>{const c=['42,120,214','235,104,52','14,154,98','201,133,0','213,81,129'][x.n.charCodeAt(0)%5];return `<u style="color:rgb(${c});background:rgba(${c},.13)">${x.n.match(/^[A-Z&]{2,4}|^../)[0]}</u><div>${x.n}<small>${t}</small></div>`},
+line=(m,w,h,k)=>'M'+m.map((v,i)=>i*w/(m.length-1)+' '+(h-v*k)).join('L'),
+of=i=>D.filter(x=>!i||x.f==i-1),
+load=()=>{
+ const [h,b,c]=(T.publicData+T.chatData).split('\n');
+ F=JSON.parse(h);s=b;q=0;
+ D=F.slice(3).flatMap((f,k)=>f[2].split(';').map(x=>{const [n,y]=x.split(':'),l=num(2),t=num(2);return{n,y:y||n,f:k,l:l%1001,z:l/1001|0,t:t?t/10-100:NaN,s:many(F[1],1)}}));
+ s=c;q=0;D.map(x=>{x.v=num(5);x.c=num(5);x.w=x.c&&x.v-x.c;x.r=x.c&&x.w/x.c*100;x.R=x.c?x.r:NaN})
+},
+bar=(i,a,k)=>{
+ H(i+' .r',a.map((v,j)=>`<button data-g="${i[1]}${j}">${v}</button>`).join(''));
+ $(i+' s').style.cssText=`width:calc((100% - 6px)/${a.length});transform:translateX(${k*100}%)`
+},
+U=x=>{const v=x['vRtl'[o]];return v==v?v:-1e9},
+list=()=>{
+ bar('#n',['금액','수익률','환율 포함',B+'LV'],o);
+ const a=of(p).sort((x,y)=>U(y)-U(x)),n=Math.ceil(a.length/M);
+ H('#l',a.slice(g*M,g*M+M).map((x,i)=>`<button class="e" style="animation-delay:${i*30}ms" data-g="d${D.indexOf(x)}">${tile(x,x.z?zone(x.z):x.n==x.y?lv(x.l):x.y)}<svg style="stroke:var(--${x.s[x.s.length-1]<x.s[0]?4:3})"><path d="${line(x.s,48,23,.24)}"/></svg><div>${won(x.v)}<small><b>${o==2?sign(x.t,Math.abs(x.t).toFixed(1)+'%'):o==3?lv(x.l):sign(x.R)}</b></small></div></button>`).join(''));
+ $('#l').style.height=Math.min(M,a.length)*48+'px';
+ H('#y',F[p+2][3]);
+ H('#g',n>1?Array(n).fill().map((_,i)=>`<button data-g="g${i}"><i${i==g?' style="width:20px"':''}></i></button>`).join(''):'')
+},
+show=()=>{
+ $('#t').style.display=F.length<5?'none':'';bar('#t',F.slice(2).map((f,i)=>`<small>${f[0]}</small>`+sign(sum(of(i),'w')/sum(of(i),'c')*100)),p);
+ const a=of(p),v=sum(a,'v'),b=sum(a,'c'),e=F[p+2][4],u=a.filter(x=>x.R>0).length,U=a.filter(x=>x.R<0).length,V0=V,t1=t0=Date.now();
+ $('#w').className='w z z'+(sum(a,'w')>0?3:0)+(S?' o':'');
+ H('#p',`<small>${F[p+2][1]} · ${F[0]}</small><b></b>${b?sign(sum(a,'w')/b*100):''}${gain(b,sum(a,'w'))}<small>환율 포함 ${e==null?'확인 불가':sign(e)}</small>`);
+ H('#b',!u&&!U?'':`<small>이익 ${u}</small><i style="flex:${u};background:var(--3)"></i><i style="flex:${U};background:var(--4)"></i><small>손실 ${U}</small>`);
+ const run=()=>{if(t0==t1){const e=Math.min(1,(Date.now()-t1)/600);V=v-(v-V0)*(1-e)**3;H('#p>b',won(V));e<1&&requestAnimationFrame(run)}};run();
+ list()
+},
+open=x=>{
+ S=x;
+ H('#d',`<button class="e" data-g="x">‹ ${tile(x,F[x.f+3][1])}</button><div class="n"><b>${won(x.v)}</b>${sign(x.R)}${gain(x.c,x.w)}<small>환율 포함 ${x.t==x.t?sign(x.t,Math.abs(x.t).toFixed(1)+'%'):'확인 불가'}</small></div><div id="v"></div><div class="b" style="margin:8px 16px 0"><div style="flex:1">${B}${lv(x.l)}</div>${x.l||x.z?zone(x.z):'구간 모름'}</div><div id="q"><i></i></div><div id="k"><small style="text-align:center">불러오는 중</small></div>`);
+ $('#d').className='z z'+x.z;$('#w').className+=' o';
+ T.request('h|'+x.y).then(a=>S==x&&fill(a.result),_=>H('#k small','다시 열어 주세요'));
+ requestAnimationFrame(_=>$('#q i').style.marginLeft=x.l*.095+'%')
+},
+fill=a=>{
+ let [h,l]=a.split("\n"),[u,y,t]=JSON.parse(h),n=l.length/2,W=$('#d').offsetWidth,w=W/n;
+ s=l;q=0;
+ const v=many(n,2),P=line(v.map(k=>k/3|0),W,170,.06);
+ y=170-y*.06;
+ H('#v',`<svg width="${W}" height="180">${[1,2].map(z=>`<path d="${v.map((k,i)=>k%3>=z?`M${i*w} 0h${w+1}v180h-${w+1}`:'').join('')}" style="fill:var(--2);opacity:.13"/>`).join('')}<path d="${P}V180H0" style="fill:var(--1);opacity:.13"/>${y>170?'':`<path d="M0 ${y}H${W}" style="stroke:var(--0)"/><text x="12" y="${y-5}" style="fill:var(--0);font-size:11px">내 평단</text>`}<path d="${P}" style="stroke:var(--1);stroke-width:2.4"/></svg>`);
+ H('#k',[0,3].map(k=>`<div class="r k">${[0,1,2].map(i=>`<div><small>${['지금 가격','내 평단','가진 수량','RSI','1년 고점보다','200일선보다'][k+i]}</small>${u[k+i]}</div>`).join('')}</div>`).join('')+`<small style="margin:0 16px">${t}</small>`)
+};
+TelegramWidget.G=y=>{
+ const v=+y.slice(1);
+ y=y[0];
+ if(y=='t')p=v,g=0,show();
+ if(y=='n')o=v,g=0,list();
+ if(y=='g')g=v,list();
+ if(y=='d'&&!mv)open(D[v]);
+ if(y=='x')S=0,show();
+ if(y=='r')T.request('v|'+S.y).then(a=>H('#k>small',a.result),_=>0)
+};
+load();show();
+$('#l').addEventListener('pointerdown',e=>{x0=e.clientX;mv=0});
+$('#l').addEventListener('pointerup',e=>{const d=e.clientX-x0;if(Math.abs(d)>30){mv=1;g=Math.max(0,Math.min(Math.ceil(of(p).length/M)-1,g+(d<0?1:-1)));list()}});
+T.onEvent('chatDataChanged',_=>{load();show()});
+}
+}},
+insights:{html:"<style>\nbody{margin:0}\n.w{--g:light-dark(rgba(255,255,255,.66),rgba(255,255,255,.08));--h:light-dark(#4b5565,#a8b3c4);--b:light-dark(#fff,#33405a);--0:light-dark(#5a7aa8,#8fb0dc);--1:light-dark(#6250d6,#9085e9);--2:light-dark(#c2185b,#f06292);--3:light-dark(#c81e1e,#ff7b7b);--4:light-dark(#2563eb,#7ea8ff);--5:light-dark(#257de0,#338ced);--6:light-dark(#f47230,#e76624);--7:light-dark(#00b894,#00a888);--8:light-dark(#6a4ce2,#9887ef);position:relative;min-height:520px;overflow:hidden;user-select:none;color:light-dark(#1c2330,#edf1f7);font:700 15px/20px system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap;transition:background .4s;background:linear-gradient(165deg,var(--t),light-dark(#f9fbfe,#11151c) 46%,light-dark(#f1e9ff,#271f40))}\n.z0{--t:light-dark(#dfe8ff,#1d2a4d)}\n.z1{--t:light-dark(#e9e2ff,#2f2752)}\n.z2{--t:light-dark(#ffe3ef,#452338)}\n.z3{--t:light-dark(#ffc6de,#6a1f44)}\n.r{position:relative;display:flex;text-align:center}\n.r>*{flex:1;min-width:0}\n.p{margin:12px 12px 0;padding:3px;position:relative;border-radius:18px;background:var(--g)}\n.p s{position:absolute;left:3px;top:3px;bottom:3px;border-radius:15px;background:var(--b);box-shadow:0 2px 8px rgba(30,50,100,.16);transition:transform .4s cubic-bezier(.3,1.25,.5,1)}\nbutton{font:inherit;color:inherit;height:36px;padding:0;background:none;border:0;transition:transform .15s}\nbutton:active{transform:scale(.95)}\nsmall{display:block;color:var(--h);font:400 11px/16px system-ui}\n#t button{height:44px}\n#g button,#n button,#o button{font-size:13px}\n#m>*{animation:e .5s backwards}\n#m>:nth-child(2){animation-delay:.07s}\n#m>:nth-child(3){animation-delay:.14s}\n@keyframes e{from{opacity:0;transform:translateY(14px)}}\n.c{margin:12px 6px 0}\n.c button{height:72px}\n.c u{display:block;width:44px;margin:0 auto 6px;border-radius:99px;font-size:17px;line-height:44px;color:#fff;text-decoration:none;opacity:.55;transform:scale(.88);transition:.3s}\n.c .o u{opacity:1;transform:none;box-shadow:0 0 0 2px var(--b),0 0 0 4px var(--1)}\n#v.v{min-height:328px;height:auto;padding:16px;white-space:normal;word-break:keep-all;overflow:hidden}\nh3{margin:4px 0 12px;font-size:17px;line-height:24px}\np{position:relative;margin:0 0 9px;padding-left:16px;font-weight:400;font-size:14px;animation:e .4s backwards}\np u{display:block;height:20px;border-radius:9px;background:var(--b);animation:f .6s infinite alternate}\n@keyframes f{to{opacity:.4}}\np i{position:absolute;left:0;top:7px;width:6px;height:6px;border-radius:9px;background:var(--1)}\n.r a{flex:none;width:92px;margin:12px 12px 0 0;border-radius:18px;line-height:42px;color:#fff;text-decoration:none;background:linear-gradient(120deg,#6250d6,#c2185b)}\n.e{position:relative;box-sizing:border-box;display:flex;align-items:center;gap:9px;width:100%;height:42px;padding:0 11px;text-align:left}\n.e>i{width:4px;height:24px;border-radius:9px}\n.e div{flex:1;overflow:hidden;text-overflow:ellipsis}\n.e div+div{flex:none;text-align:right}\n#h{height:44px;margin:10px 5px 4px;width:auto}\n#h b{font-size:24px}\n#v{position:relative;overflow:hidden;touch-action:none}\nsvg{display:block;fill:none;stroke-width:2.4;animation:v 1s}\n@keyframes v{from{width:0}}\n.e .q{flex:1.4;overflow:visible;height:8px;border-radius:9px;background:linear-gradient(90deg,#8fb0dc,#9085e9 60%,#c2185b)}\n.q i{position:relative;top:-4px;display:block;width:12px;height:12px;border:2px solid #fff;border-radius:9px;background:#c2185b;box-shadow:0 1px 5px rgba(30,50,100,.5);animation:g 1s cubic-bezier(.3,1.2,.5,1) backwards}\n@keyframes g{from{margin-left:0}}\n#a s{right:3px;bottom:auto;height:44px}\n#a button{height:44px}\n.f{gap:8px;margin:0 12px}\n.f div{position:relative;height:118px;padding-top:12px;overflow:hidden;border-radius:16px;background:var(--g)}\n.f b{display:block;margin:4px 0;font-size:20px}\n.f i{position:absolute;left:0;right:0;bottom:0;opacity:.2;animation:u .8s cubic-bezier(.2,.9,.3,1) backwards}\n.f .o{box-shadow:inset 0 0 0 2px var(--2)}\n@keyframes u{from{height:0}}\n#y{margin:12px 16px;white-space:normal;word-break:keep-all;font-size:13px;line-height:20px}\n#x{position:absolute;top:0;bottom:0;border-left:1px solid var(--h)}\n#x small{position:absolute;top:2px}\nbutton{height:44px}.r a{line-height:50px}.w{background:none}.p{margin-top:0;margin-bottom:10px}</style><div id=\"w\"><div class=\"p\" id=\"t\"><s></s><div class=\"r\"></div></div><div id=\"m\"></div></div>",run(TelegramWidget,ROOT){
+{
+const $=i=>ROOT.querySelector(i),H=(i,h)=>$(i).innerHTML=h,T=TelegramWidget,U={t:0,c:0,n:0,g:0,o:3,a:1},K={},O=['1개월','3개월','6개월','1년','상장 후'],R=['평온','조정','깊은 조정','줍줍권'];
+let s,q,B,A,N,C,E;
+const num=n=>{let v=0;while(n--){const e=s.charCodeAt(q++)-35;v=v*91+e-(e>57)}return v},
+many=(n,k)=>Array(n).fill().map(_=>num(k)),
+all=(a,f)=>a.map(f).join(''),
+sign=(v,u)=>`<span style="color:var(--${v<0?4:3})">${(v<0?'−':'+')+Math.abs(v).toFixed(1)+(u||'%')}</span>`,
+md=(n,k)=>new Date(n*864e5).toISOString().slice(k,10).replaceAll('-','.'),
+pill=i=>`<div class="p" id="${i}"><s></s><div class="r"></div></div>`,
+bar=(i,a)=>{
+ H(`#${i} .r`,all(a,(v,j)=>`<button data-g="${i+j}">${v}</button>`));
+ $(`#${i} s`).style.cssText=`width:calc((100% - 6px)/${a.length});transform:translateX(${(U[i]-(i=='t'&&T.two&&U[i]>1))*100}%)`
+},
+key=()=>['n|'+U.c+'|'+U.n,'c|'+U.g][U.t],
+ask=()=>{
+ const k=key();
+ !k||K[k]||B||(B=1,T.request(k).then(a=>K[k]=a.result,_=>0).then(_=>{B=0;k==key()?draw():ask()}))
+},
+load=()=>{
+ const l=(T.publicData+T.chatData).split('\n');
+ s=l[1];q=0;
+ A=l[0].split('\t').slice(1).map(n=>({n,l:num(2),b:many(4,0).map(_=>many(3,2))}));
+ N=l[2].split('\t');K['c|0']=l[3];
+ s=l[5];q=0;
+ C=l[4].split('\t').map(x=>[...x.split(':'),many(4,3).filter(x=>x).map(x=>md(x,5))]);
+ K['n|0|0']=l[6]
+},
+tab=()=>H('#m',[
+ `<div class="r c">${all(C,(x,i)=>`<button id="c${i}" data-g="c${i}"><u style="background:var(--${'652780'[i]})">${x[0][0]}</u><small>${x[0]}</small></button>`)}</div><div class="p v" id="v"></div><div class="r">${pill('n')}<a>▶ 영상</a></div>`,
+ `${pill('g')}<div class="e" id="h"></div><div id="v" data-p></div>${pill('o')}<div id="l"></div>`,
+ `<div class="p" id="a"><s></s>${all(A,(x,i)=>`<button class="e" data-g="a${i}"><div>${x.n}</div><div class="q"><i style="margin-left:${x.l*.095}%"></i></div><div style="width:46px">${x.l}</div></button>`)}</div><div class="e" id="h"></div><div class="r f" id="v"></div><small id="y"></small>`][U.t]),
+rows=i=>{
+ H('#l',all(E.m,(x,j)=>`<div class="e"><i style="background:var(--${5+j})"></i><div>${x.n}<small>${x.v[0]==null?'이 기간에는 상장 전이에요':`주가 ${sign(x.p)} · 배당 ${sign(x.t-x.p)}`}</small></div><div>${x.v[0]==null?'–':sign(i==null?x.t:(x.v[i]-E.z)*E.r)}<small>${j&&x.v[0]!=null?'본주보다 '+sign(i==null?x.t-E.m[0].t:(x.v[i]-E.m[0].v[i])*E.r,'%p'):''}</small></div></div>`));
+ $('#x').style.left=i==null?'-9px':i/(E.k-1)*100+'%';
+ H('#x',i==null?'':`<small style="${i*2<E.k?'left':'right'}:6px">${md(E.d+E.w*i/(E.k-1),2)}</small>`)
+},
+draw=()=>{
+ const a=K[key()],W=$('#w').offsetWidth,x=A[U.a],b=[400,700,900].filter(v=>x.l>=v).length,no=B?'불러오는 중':'다시 눌러 주세요';
+ bar('t',T.two?['증시상황','줍줍 위치']:['증시상황','커버드콜','줍줍 위치']);
+ $('#w').className='w z'+[0,1,b][U.t];
+ if(!U.t){
+  C.map((x,i)=>$('#c'+i).className=i==U.c?'o':'');
+  bar('n',C[U.c][2]);
+  const [id,h,...l]=(a||`\t${no}\t\t\t\t`).split('\t');
+  H('#v',`<small>${C[U.c][1]} · ${C[U.c][2][U.n]}</small><h3>${h}</h3>`+all(l,(t,i)=>`<p style="animation-delay:${i*80+80}ms"><i></i>${t||'<u></u>'}</p>`));
+  $('.r a').href='https://youtu.be/'+id
+ }
+ if(U.t==1){
+  bar('g',N);bar('o',O);
+  if(!a)return H('#h',no);
+  const [h,l]=a.split('!');
+  s=l;q=0;
+  E=O.map(_=>{const k=num(1);return k&&{k,z:num(1),r:num(2)/900,d:num(3),w:num(2),m:h.split('\t').map(n=>{const t=num(2);return{n,t:t/10-100,p:t&&num(2)/10-100,v:t?many(k,1):[]}})}});
+  E=E[U.o]||E[4];
+  const y=v=>160-v*1.65,f=[...E.m].sort((a,b)=>b.t-a.t)[0];
+  H('#h',`<div><small>${O[U.o]} 수익률 1위</small>${f.n}</div><b>${sign(f.t)}</b>`);
+  H('#v',`<svg width="${W}" height="170"><path d="M0 ${y(E.z)}H${W}" style="stroke:var(--h);stroke-width:1;opacity:.5"/>${E.m.map((x,j)=>x.v[0]==null?'':`<path d="M${x.v.map((v,i)=>i*W/(E.k-1)+' '+y(v)).join('L')}" style="stroke:var(--${5+j})"/>`).reverse().join('')}</svg><div id="x"></div>`);
+  rows()
+ }
+ if(U.t==2){
+  $('#a s').style.transform=`translateY(${U.a*100}%)`;
+  H('#h',`<div><small>${x.n} 줍줍LV ${x.l}</small>${R[b]}</div><div><small>1년 뒤 오른 비율과 중간 수익률</small></div>`);
+  H('#v',all(x.b,(k,i)=>`<div class="${i==b?'o':''}"><i style="height:${k[0]}%;background:var(--${'0512'[i]})"></i><small>${R[i]}</small><b>${k[2]?k[0]+'%':'–'}</b>${k[2]?sign(k[1]/10-100):''}</div>`));
+  H('#y',`과거 ${x.b[b][2]}일이 지금과 같은 자리였고, 1년 뒤 ${x.b[b][0]}%가 올라 있었어요.`)
+ }
+};
+TelegramWidget.G=y=>{
+ if(y.type)return E&&rows(y.type[7]=='l'?null:Math.max(0,Math.min(E.k-1,Math.round(T.x(y)/$('#w').offsetWidth*(E.k-1)))));
+ U[y[0]]=+y[1]+(y=='t1'&&!!T.two);y[0]=='t'&&tab();y[0]=='c'&&(U.n=0);ask();draw()};
+load();tab();draw();
+}
+}}};
+/* 공개 JSON → 화면 원본이 읽는 글. 화면 원본의 chart_enc.py · ins_enc.py와 같은 셈(시험이 둘을 맞춰 봄) */
+const PACK = (() => {
+  const rnd = (v) => { const r = Math.round(v); return Math.abs(v % 1) === .5 && r % 2 ? r - 1 : r; };      // 파이썬 round와 같게(딱 반이면 짝수로)
+  const ch = (v) => { if (!(v >= 0 && v < 91)) throw new Error('칸'); return String.fromCharCode(v + 35 + (v > 56)); };
+  const num = (v, n) => { let o = ''; v = Math.round(v); while (n--) { o = ch(v % 91) + o; v = Math.floor(v / 91); } if (v) throw new Error('칸'); return o; };
+  const sig = (x, n) => +x.toPrecision(n), day = (d) => Math.round(Date.parse(d + 'T00:00:00Z') / 864e5);
+  const wilder = (C) => {
+    const out = [null], U = [], D = []; let g = null, l = null;
+    for (let i = 1; i < C.length; i++) {
+      const u = Math.max(C[i] - C[i - 1], 0), d = Math.max(C[i - 1] - C[i], 0);
+      if (g === null) { U.push(u); D.push(d); if (U.length === 14) { g = U.reduce((a, b) => a + b) / 14; l = D.reduce((a, b) => a + b) / 14; } } else { g = (g * 13 + u) / 14; l = (l * 13 + d) / 14; }
+      out.push(g === null ? null : [g, l]);
+    }
+    return out;
+  };
+  const chart = (R, sym, name, isWon, pre, cards) => {
+    const N = R.d.length, n = Math.min(252, N), w = Math.min(19, N - n), a = N - n - w, C = R.c.slice(a), ds = R.d.slice(a), last = C[C.length - 1];
+    let move = 0; for (let i = 1; i < C.length; i++) move = Math.max(move, Math.abs(C[i] - C[i - 1]));
+    const gcd = (a, b) => (b ? gcd(b, a % b) : a); let u = isWon ? C.map((c) => Math.round(c)).reduce(gcd) || 1 : .01; u = +(u * Math.max(1, Math.ceil(move / u / 4139))).toFixed(6);
+    const I = C.map((c) => rnd((c - last) / u)); let out = '';
+    for (let i = 1; i < I.length; i++) out += num(I[i] - I[i - 1] + 4140, 2);
+    let S = R.s200.slice(a + w); const first = S.find((x) => x) || C[w]; S = S.map((x) => x || first);
+    let far = 1e-6; for (let i = 1; i < S.length; i++) far = Math.max(far, Math.abs(S[i] - S[i - 1]));
+    const q = sig(far / 44.4, 3), base = sig(S[0], 7); let cur = base;
+    for (const x of S) { const k = Math.max(-45, Math.min(45, rnd((x - cur) / q))); cur += k * q; out += ch(k + 45); }
+    for (let i = a + w; i < N; i++) out += num(Math.min(1000, R.lv[i] || 0) + 1001 * (R.z[i] || 0), 2);
+    const o = ds.map(day), week = (x) => (x + 4) % 7, off = (x) => week(x) === 0 || week(x) === 6, have = new Set(o); let gaps = 0;
+    if (!o.some(off)) { gaps = []; for (let x = o[0]; x < o[o.length - 1]; x++) if (!have.has(x) && !off(x)) gaps.push(x - o[0]); }
+    const [g, l] = wilder(R.c)[a] || [0, 0], z = R.z[N - 1] || 0;
+    return [JSON.stringify([sym, name, u, pre, isWon ? '원' : '', ds[0], n + w, w, +(last + I[0] * u).toFixed(6), base, q, sig(g, 6), sig(l, 6), ['정해진 만큼만 모아요', '조금 더 살 자리예요', '더 살 자리예요'][z], gaps]), out, JSON.stringify([sym, 0, cards])].join('\n');
+  };
+  const cut = (t, n) => (t.length > n ? t.slice(0, n - 1).trimEnd() + '…' : t), flat = (t) => String(t || '').replace(/\s+/g, ' ').trim();
+  const title = (t) => flat(t).replace(/^[【[][^】\]]*[】\]]\s*/, '').replace(/\s*[-–|]\s*\d{4}[./-]\d{1,2}[./-]\d{1,2}\s*$/, '') || flat(t);
+  const video = (v, clean) => [v.id, clean(cut(title(v.title), 70)), ...(v.summary || []).slice(0, 4).map((x) => clean(cut(flat(x), 110)))].join('\t');
+  const news = (ch_, as, clean) => {
+    const name = (x) => clean(flat(x)).replace(/[:\t]/g, ' ');
+    let a = '';
+    for (const x of as) { a += num(Math.min(1000, x.last.lv), 2); for (const b of x.stats.by_level) a += num((b.fwd1y_up || 0) * 100, 2) + num(Math.max(0, Math.min(8280, ((b.fwd1y_median || 0) + 1) * 1000)), 2) + num(Math.min(b.days || 0, 8280), 2); }
+    return [['', ...as.map((x) => name(x.name))].join('\t'), a, '-', '', ch_.map((c) => cut(name(c.name).replace(/^(이지은의|웅덩이매매법)\s*/, '').split(' ')[0].replace(/(..)의$/, '$1'), 6) + ':' + name(c.name)).join('\t'),
+      ch_.map((c) => [0, 1, 2, 3].map((i) => (c.items[i] ? num(day(c.items[i].date), 3) : '###')).join('')).join(''), video(ch_[0].items[0], clean)].join('\n');
+  };
+  return { chart, news, video };
+})();
+/* 이지윤 사진 버전만(의존성 없음). 이지윤 시제품 0.2.0(jiyun/avatar/motion/jiyun-avatar.js)의 사진 버전만 옮긴 것.
+ * 사진 픽셀은 바꾸지 않습니다. 카메라(줌 · 이동)와 사진 바깥의 테두리 · 배지 · 소리 막대만 움직입니다.
+ * new Jiyun.Avatar(요소, { photo: 'data:…' }).play({ action: 'speak', line: '…' }) */
+const Jiyun = (() => {
+  'use strict';
+  const TAU = Math.PI * 2;
+  const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const smooth = (t) => { t = clamp(t); return t * t * (3 - 2 * t); };
+  const n = (v) => Math.round(v * 100) / 100;
+
+  const ACTIONS = {
+    idle:    { ko: '기본',   loop: 6, accent: '#7fa8e8' },
+    speak:   { ko: '말하기', loop: 6, accent: '#4d8bff' },
+    confirm: { ko: '확인',   loop: 3, accent: '#2fb989' },
+    alert:   { ko: '주의',   loop: 3, accent: '#f0a020' },
+  };
+
+  /* 입모양: [벌림, 가로폭, 동그라미] */
+  const SHAPE = {
+    rest: [0, 0, 0], A: [1, .1, 0], E: [.55, .45, 0], I: [.28, .7, 0], O: [.62, -.45, .8],
+    U: [.34, -.6, 1], EU: [.24, .35, 0], M: [0, -.05, 0],
+  };
+  // 한글 중성 21개 → 입모양 (복모음은 앞/뒤 두 모양)
+  const VOWEL = ['A', 'E', 'IA', 'IE', 'O', 'E', 'IO', 'E', 'O', 'OA', 'OE', 'OE', 'IO', 'U', 'UO', 'UE', 'UI', 'IU', 'EU', 'EUI', 'I'];
+  const SPLIT = { IA: ['I', 'A'], IE: ['I', 'E'], IO: ['I', 'O'], OA: ['O', 'A'], OE: ['O', 'E'], UO: ['U', 'O'], UE: ['U', 'E'], UI: ['U', 'I'], IU: ['I', 'U'], EUI: ['EU', 'I'] };
+  const LIP_ON = new Set([6, 7, 8, 14, 17]);      // 초성 ㅁㅂㅃㅍ + ㅃ
+  const LIP_CODA = new Set([10, 11, 14, 16, 17, 18, 26]); // ㄻㄼㄿㅁㅂㅄㅍ
+
+  /** 문장 → 입모양 시간표. 소리 없이 글자만으로 만든다(초당 음절 수로 속도 조절). */
+  function visemes(text, rate = 5.6) {
+    const syl = 1 / rate, out = [{ t: 0, s: 'rest' }];
+    let t = .08;
+    const put = (s, d) => { out.push({ t, s }); t += d; };
+    const DIGIT = '영일이삼사오육칠팔구';
+    for (const raw of String(text).replace(/\d/g, (d) => DIGIT[d]).replace(/%/g, '퍼센트').replace(/\$/g, '달러')) {
+      const c = raw.charCodeAt(0) - 0xac00;
+      if (c >= 0 && c < 11172) {
+        const on = Math.floor(c / 588), v = VOWEL[Math.floor((c % 588) / 28)], coda = c % 28;
+        const parts = SPLIT[v] || [v];
+        let d = syl;
+        if (LIP_ON.has(on)) { put('M', syl * .3); d -= syl * .3; }
+        const end = LIP_CODA.has(coda) ? syl * .28 : 0;
+        parts.forEach((p) => put(p, (d - end) / parts.length));
+        if (end) put('M', end);
+      } else if (/[a-z]/i.test(raw)) put(/[aeiou]/i.test(raw) ? { a: 'A', e: 'E', i: 'I', o: 'O', u: 'U' }[raw.toLowerCase()] : 'EU', syl * .55);
+      else if (/[.!?…\n]/.test(raw)) put('rest', .34);
+      else if (/[,;:·]/.test(raw)) put('rest', .2);
+      else if (/\s/.test(raw)) put('EU', syl * .22);
+    }
+    out.push({ t, s: 'rest' });
+    out.duration = t + .15;
+    return out;
+  }
+  function mouthAt(tl, t) {
+    let i = 0; while (i < tl.length - 1 && tl[i + 1].t <= t) i++;
+    const a = SHAPE[tl[i].s], b = SHAPE[(tl[i + 1] || tl[i]).s];
+    const len = ((tl[i + 1] || {}).t || t + 1) - tl[i].t;
+    const k = smooth(((t - tl[i].t) / len - .45) / .55);   // 다음 소리로 미리 넘어감
+    return a.map((v, j) => lerp(v, b[j], k));
+  }
+
+  const bump = (t, a, b, e = .28) => smooth((t - a) / e) * (1 - smooth((t - b + e) / e));
+
+
+  // s: 사진 1픽셀의 화면 크기, (x, y): 화면 가운데에 오는 사진 위 지점
+  const SHOT = { w: 960, h: 1200, s: .665, x: 480, y: 456 };
+  const BOX = { x: 14, y: 14, w: 612, h: 516, r: 26 };          // 사진이 보이는 창. 아래 띠(546~626)는 사진 바깥
+  /** 카메라. 처음과 끝이 이어진다. k=말하기에서 가까이 다가간 정도(0~1) */
+  function cameraAt(action, t, len) {
+    const L = len || (ACTIONS[action] || ACTIONS.idle).loop, u = t / L, c = { zoom: 1, dx: 0, dy: 0 };
+    if (action === 'speak') { c.zoom = 1.16 + .02 * Math.sin(TAU * u); c.dy = -14 + 3 * Math.sin(TAU * u + 1); }
+    else if (action === 'confirm') { const k = bump(t, 0, L, .5); c.zoom = 1 + .10 * k; c.dy = -8 * k; }
+    else if (action === 'alert') { const k = bump(t, 0, L, .4); c.zoom = 1 + .22 * k; c.dy = -20 * k; }
+    else { c.zoom = 1.02 - .02 * Math.cos(TAU * u); c.dx = 5 * Math.sin(TAU * u); }
+    return c;
+  }
+  function photoCam(shot, c) {
+    const s = shot.s * c.zoom, cx = BOX.x + BOX.w / 2, cy = BOX.y + BOX.h / 2;
+    const fit = (v, size, a, len) => size * s <= len ? v : clamp(v, a + len - size * s, a);     // 사진 끝이 드러나지 않게
+    return `translate(${n(fit(cx - (shot.x - c.dx) * s, shot.w, BOX.x, BOX.w))} ${n(fit(cy - (shot.y + c.dy) * s, shot.h, BOX.y, BOX.h))}) scale(${Math.round(s * 1e5) / 1e5})`;
+  }
+  /** 대사의 말소리 크기 어림값 0~1 (소리가 아니라 글자로 만든 값) */
+  function loudness(tl, t) {
+    if (!tl || t >= tl.duration) return 0;
+    const m = mouthAt(tl, t), v = m[0] + Math.abs(m[1]);
+    return v > .02 ? clamp(.25 + m[0] * .75 + Math.abs(m[1]) * .3) : .1;
+  }
+  const TINT = { idle: ['#dfe8f7', '#aebfdd'], speak: ['#d5e4ff', '#83a9f0'], confirm: ['#d3f3e4', '#7fd0ae'], alert: ['#ffeac6', '#f3bd62'] };
+  const RING = 2 * (BOX.w + BOX.h) - 8 * BOX.r + TAU * BOX.r;
+  /** 사진 둘레 그림(테두리·배지·아래 띠). amp: 말소리 크기 0~1 */
+  function photoFrame(action, t, amp = 0, len) {
+    const A = ACTIONS[action] ? action : 'idle', L = len || ACTIONS[A].loop, col = ACTIONS[A].accent, rect = (e) => `x="${BOX.x}" y="${BOX.y}" width="${BOX.w}" height="${BOX.h}" rx="${BOX.r}" ${e}`;
+    let ring = `<rect ${rect(`fill="none" stroke="${col}" stroke-width="${A === 'idle' ? 5 : 9}"`)}/>`, badge = '', strip = '';
+    if (A === 'confirm') ring = `<rect ${rect('fill="none" stroke="#cfe9dd" stroke-width="9"')}/><rect ${rect(`fill="none" stroke="${col}" stroke-width="11" stroke-linecap="round" stroke-dasharray="${n(RING)}" stroke-dashoffset="${n(RING * (1 - smooth(t / .8) * (1 - smooth((t - L + .25) / .25))))}"`)}/>`;
+    if (A === 'alert') ring = `<rect ${rect(`fill="none" stroke="${col}" stroke-width="${n(10 + 7 * Math.abs(Math.sin(TAU * t / 1.5)))}"`)}/>`;
+    const cy = 586;
+    if (A === 'idle') strip = [0, 1, 2].map((i) => `<circle cx="${290 + i * 30}" cy="${cy}" r="6" fill="${col}" opacity="${n(.35 + .5 * (.5 + .5 * Math.sin(TAU * (t / L * 3 - i * .16))))}"/>`).join('');
+    if (A === 'speak' || amp > .01) strip = Array.from({ length: 27 }, (_, i) => { const e = Math.exp(-(((i - 13) / 9) ** 2)), h = 8 + 52 * e * amp * (.45 + .55 * Math.abs(Math.sin(i * 1.7 + TAU * t * (2 + (i % 3))))); return `<rect x="${n(320 + (i - 13) * 15 - 4)}" y="${n(cy - h / 2)}" width="8" height="${n(h)}" rx="4" fill="${col}"/>`; }).join('');
+    const pop = A === 'confirm' ? bump(t, .35, L - .1, .3) : A === 'alert' ? bump(t, .02, L - .1, .22) : 0, size = pop * (1 + (A === 'alert' ? .06 * Math.sin(TAU * t / .75) : .12 * Math.sin(Math.PI * clamp((t - .35) / .5))));
+    if (pop > .01) {
+      const mark = A === 'confirm' ? `<path d="M-15,1 L-4,12 L16,-11" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="48" stroke-dashoffset="${n(48 * (1 - smooth((t - .5) / .4)))}"/>` : '<path d="M0,-17 V4" stroke="#fff" stroke-width="8.5" stroke-linecap="round"/><circle cy="17" r="5" fill="#fff"/>';
+      const plate = A === 'confirm' ? `<circle r="35" fill="${col}"/>` : `<path d="M0,-40 L41,30 Q42,35 36,35 H-36 Q-42,35 -41,30Z" fill="${col}" stroke="${col}" stroke-width="8" stroke-linejoin="round"/>`;
+      badge = `<g transform="translate(${amp > .01 ? 66 : 320} ${cy}) scale(${n(size)})">${plate}${mark}</g>`;       // 대사가 있으면 막대 왼쪽으로
+    }
+    return ring + strip + badge;
+  }
+  const photoBase = (id, A) => `<defs><linearGradient id="${id}bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${TINT[A][0]}"/><stop offset="1" stop-color="${TINT[A][1]}"/></linearGradient><clipPath id="${id}box"><rect x="${BOX.x}" y="${BOX.y}" width="${BOX.w}" height="${BOX.h}" rx="${BOX.r}"/></clipPath></defs>`;
+  let serial = 0;
+  class Avatar {
+    constructor(el, opt) {
+      const i = 'jy' + (++serial);
+      this.el = el; this.opt = opt; this.action = 'idle'; this.t0 = this.now(); this.end = this.last = this.amp = 0;
+      this.reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      el.setAttribute('role', 'img');
+      el.innerHTML = `<svg viewBox="0 0 640 640" style="display:block;width:100%;height:auto">${photoBase(i, 'idle')}<rect x="${BOX.x}" y="${BOX.y}" width="${BOX.w}" height="${BOX.h}" rx="${BOX.r}" fill="url(#${i}bg)"/><g clip-path="url(#${i}box)"><g><image width="${SHOT.w}" height="${SHOT.h}"/></g></g><g></g></svg>`;
+      const svg = el.firstChild, img = svg.querySelector('image');
+      this.stops = svg.querySelectorAll('stop'); this.cam = img.parentNode; this.ui = svg.lastChild; img.setAttribute('href', opt.photo);
+      this.c = this.c0 = cameraAt('idle', 0); this._shoot(0); this._label();
+      this._tick = this._tick.bind(this); this.raf = requestAnimationFrame(this._tick);
+    }
+    now() { return performance.now() / 1000; }
+    _label() { this.el.setAttribute('aria-label', '이지윤, ' + ACTIONS[this.action].ko); this.el.dataset.action = this.action; }
+    _shoot(t) {
+      const a = this.action, L = ACTIONS[a].loop, once = a === 'confirm' || a === 'alert', long = once && this.end ? Math.max(L, this.end - this.t0) : L;
+      this.amp += (loudness(this.tl, t) - this.amp) * .35;
+      const q = this.reduced ? cameraAt(a, once ? long / 2 : 0, once ? long : L) : cameraAt(a, once ? Math.min(t, long) : t % L, once ? long : L), k = smooth(t / .45);
+      this.c = { zoom: lerp(this.c0.zoom, q.zoom, k), dx: lerp(this.c0.dx, q.dx, k), dy: lerp(this.c0.dy, q.dy, k) };
+      this.cam.setAttribute('transform', photoCam(SHOT, this.c));
+      [0, 1].forEach((i) => this.stops[i].setAttribute('stop-color', TINT[a][i]));
+      this.ui.innerHTML = photoFrame(a, this.reduced ? (once ? long / 2 : 0) : once ? Math.min(t, long) : t % L, this.amp, once ? long : L);
+    }
+    /** 대사 길이만큼 움직인 뒤 스스로 기본으로 */
+    play(d) {
+      const action = d && ACTIONS[d.action] ? d.action : 'idle', line = String((d && d.line) || '');
+      this.c0 = this.c; this.t0 = this.now(); this.action = action; this.tl = line ? visemes(line, this.opt.rate) : null;
+      this.end = action === 'idle' && !line ? 0 : this.t0 + Math.max(this.tl ? this.tl.duration : 0, action === 'confirm' || action === 'alert' ? 3 : 0);
+      this._label();
+    }
+    _tick(ms) {
+      this.raf = requestAnimationFrame(this._tick);
+      const now = this.now();
+      if (this.end && now >= this.end) { this.c0 = this.c; this.t0 = now; this.action = 'idle'; this.tl = null; this.end = 0; this._label(); }
+      if (ms - this.last < 32 || document.hidden) return;
+      this.last = ms; this._shoot(now - this.t0);
+    }
+  }
+  return { ACTIONS, Avatar, version: '0.2.0-photo' };
+})();
+const JIYUN_PHOTO="data:image/webp;base64,UklGRphbAABXRUJQVlA4WAoAAAAQAAAAfwEA3wEAQUxQSBsYAAAR8Ids2zen2bbtO+dJmGQIk8FBkhAZSYJEicQgGiRKSiRKQxsMYqVYUbywKCnaIKkU7Q8sKg3yg0hKKtISRfmBRNKGEoNEqcRQIjY0GFIiMUgMcZA4OCRMmGHb/shof2WO47z+MiImQN76/63/3/r/LS9VVb06VVVJqa8VUfXKVFTmO+rLDvrFY1dVEREnP7+o5vBnDYdPHqnb+E5JqKC0wOcP57uqIqoelYpKSsefW1x35mr3UDQei0YjY48f3Wpt2lFXUbF+Q2lBZpYjHraq619a/dn5zt+jSb4pZmYmbx5rOPjxju3bV+WFcrNE1HtSN7C4qGjlR61DUabEm3J+fOjaD1davzreUF1Rs8onnrObGSytPfzjwzhJAgDfHABIxh4P37nV3fLpvg9W+9U7UhF1NbT5y2uPQRIA/2aAJOYio/3d548e2hxyPSMRlcCGtickCYD/KEgyGZsevdbaWpOj3pAbDAZLP7wySQLgvxIkGb9/7auqfPV+VH25eSsbfk+SAP/diQcth1b5PR91Q7mVxwZJAvyXg3P3zm0pCno76g/mVxwbJwHw3w9GOj/bUJ79GlUPJrMgvK7pFgnwvwlOX/1fdVhVRFVEVFRVPRTNKSnZ0jVLgv9ZcOzbLaU+URVxM1x5raoXouLmVx7pipHgf/rlzX1V4cCympptuw8f2ldfXRzMdEVEVb0OdZ2ypkGSAP/bGDy3q2ZXc9fwk4lodPpJf0fzR2WLc7NFRNXL8AUD4Z23EwTA/zwmB/ono3N8Leae373w6Zb1SwMiqp5FID9v09UZElxAkZopoyN9J99bERJRj8IXLDkySgJcGDGfbwgAJF/dav58U7aIehGZeXW9CQJcwAGQiT9OHVjjE69RHc3I/XqCBBd6gJy8faiqIMNbcDKDofeuJwkwHYIYvrK71O8luKFw2fFpEkyTIPlH49KgK+oVLCrd0UmCaRTg7PnlAZ+oJ+CGSncPEGB6BdlTuywkHqAG8lY1jRNMuwCjJytC1qcaXlb55TOC6TjJxI13Q2p3KpmVW89OEUzPIO9sKnZELU4yCjffnCOYrgH+sn2lKxafXfxOFwmmcfD3T0qybE0ltGrnIAGmdXCipSJH1MZU3E3H/iSY7kFe3+gTtTDRokNjBNM/mOx4xxELz1i6/XeCJgiypzJkX05w228EzRBgd0VA1a408P6vBE0RYE9lhqpV+Vb9nAQNEuwqE6t2V90gaJRgT3mmqD0VfJWAaYBXSjPEljV/3yBBwwSSx8JqS77NAwSNE3zxyTJRC1IJLOskaKDgyP+CovYjbv4RwEgI9pQ6Yr+66P0IQTMFvitx1HqCa+4RNBUmPg+pWo6v5DRBYwWf1QdErUZDH0yaDMGBSkdsVt3KXoImC3YUqlqMFF0haLZINvlErUXzGqfNh8MVWWKpKrlb+wmaLnh/o1/USsRX3EHQfMGrq9ROHP+uORgRZj9fJGojvuX9BE0YfFKtNqL+4wTNGGwPi1qHZlSMmRMi2zPFOt3QVYKmDN4KW4cbqInBoJDYlyNqF6E1nQTNGfyzzi9qE77Cj2eMiuCNsE2o5K68QdCoMLPTp2oRBbtnYFYEu4vFHsS/7C5Bw0J8r0/UFjL8ewiaNvhnqTU4vlCPgRE85oglZkp90sjwqFLtwA0sv03QxBNH/aI24F/anICRgTeLVCzQya/pJ2hmr/YERY1PZdXhqKER7Cp1xPwzqn8maGh4tTPH+FRKD0aNjeDDSsfwVEKVFwkaO9iSZ3iiy+ojRoc/NvsML395O0GDY7QxV9TcVLLX10eMjuDFPBWTW1p6kqDZTdW4BidOycoBwyPYHFSD8y+qj5tfX0mmuWkw+yJBw8PcoUI1Np+/7JnxEbxfmWlqGszcDxuI7i0QNTOfv6SboPGD11f5xMwXLWqatQJEtodETcwNFd8maIFg+0oVEw8GNk3ZwsB6v4npouDnAO0gtjPLxDKySm/RDgj+EM4wMNe3K2oPo+/4TCz3EkFbiB/wq3GpbhiyBoKXF7mmpZLzyYxNjNZmmdeKywTtce7ccte0Mt+bsAmwv9ovalRO8GuANjG5p8CsNFB6n3aR+HK5IyadUdgQswqCPxVnGFWg4nuCdhHZ7KpJFVT9bBkET2U7BpWxvGbEPm6XqEHlLG+K28fjTT6DCpVdI2gbs58GHWNyg9WPrINke64aU2Ze04x9gL1lPmPKrvyZoH082xVUQ3ILdo5bCMGWAseQMpefSYA20lvuEzUi/7q7tJOp+oAZ6eJd41ZC4ES+ihGVNM9ZCnuWu0bk3/QTQTt5VatqPiole+5bCsEjPgOSjGVNEXu5mu8YkK/su4S9dK/1GY9K5qa7BG2l/wO/AQX2jFrMRGOBmk/+0ajFzB0vcc2n7DJBWwWvVWabjmRUD1pNf/0SUcPJ2hezmondJY6YrS5tJWixaFmbI2o0gZoRqwH7agrMRpfsiVjOkw8LxGgzCo7OWc5UQ6HRaKDkKkGriX1VLmoy2duG7YbAjSq/qLlIXtO07XC0JqBirCplP4B2C87s8rvmIrr5DmE3BJsXZxpM5t5xC7pVFjQWlbwLAK1nsDZXjcUpH6QFPf8w7JqK+L4GaD/xxoIMU1nc8IL2Q+JEWUhNRCW77h5B+wV7qpY5ZhJufAY7erKlxGciouuu04rB2Y+W+w1EJXRw8vmcDZE8snKJkRTeftydtCLw2spVaiJ1Y+cHCDsaWLvaZx6izd2HnthSrLZ8sahhqOR3HPs6bkcEDxcWGsi7bXWnQTtOsmtpiYpx7j1Sc52wI3C8It9nHDn799UP2lPio2y/aWj44227JmyJ4OnFi0zDKW3Y0jhlUd3hYjUKFX/5js1fvbSoP1eHfUYh4i/aXns2QVsGX+3IzTYMX9G2ugu0Z/Ds4oBhZJXU7eglLKqnNGQY/pXbDgxZ1dTGXDWMZfWHxyyKYOPiTLNwC7a2Ruzq5sqAqElIeFc3aNHg1Id5hlHS+CdhUQS+CYtJqhQ2TlkWf1npmIS4WacJ2tXTzaoGoVrw0LpmDviMwqkbtywCZ5cYhMrSz+yLHSt85iBSfnTYvgbWZJmD+vecn7avqW1+NQX1rWm+OkvLBhOnS32m4ARqmm8ClkXw7pZFokagbs7Bs3/Qwob2LjEEx1fV1jFD6wYjJyrEDAMVR3sitLGZjp0ZZpBXfWYyGbMvkr/uDYoagIZrr0WjcQsDRxryjcBXeuj+9HCEsLDnh1cbgb+mbaDz0rSVzbRuVhPI23W9o+GXOVo42PGBTwyweM/t3e93zRE2dmdfSDTtZRSdulnxUTdo4eDDg8vTn/rXdv+wbm8f7Wz88EqV9Fd/v2nlriHCyqa/Xeumv+yGu++WHBi3tNh3a/yiaU4Cp34qr/jSzkh0VBpAwXffrFp7IUErB/s/XKqS5p3Ctk8L1/cRlja+e3VGutMVF7bnbhywtleHK3xpTqWk/d3Q1nFLI/jjhpBoWhNZdq46vGvK3no2l6mkdZXwl1UFn8zY29C+CjfdFTS+Gz5F0NZenFztS3eBfTX5162NTF5cHRJNZyK+rRtXDFgcuyvz0p2sq6udsDgM1S1KcyortjfO2tzE1vQXfO9HgvY+s2+xSpp3q+9bHY8tTXcqa8YtDkm2lbhpr/yFzSVwtdyX9uqToMW9uLzaTXfucdp84tmlWk1vKsHrg7HXJWIWhRQzL9q3iaa5sq5vI8Q88PkDwpqSSZJ4Fftuh0qaq73aOP26P7st6uXsvOj0+U/9oumt4fT+2OseXQWt+XmMBGPPTn+1OL2JftO0J/q6+9+AsKVojJhBbPLLA3lpTcX35a4906/ra4za08uXxIu56LNP9xSkOX9TdX3kdYMfPLIlcGKCcxOJpyMHduelueyD5RXjBDBvoqHXnkYec3YYT7s+3pXucnasWj1ExmPzXn55054ejzE2yP4zTduDaS57w/KVd8hXo/NenfqJ1vz4KWP97Pz6UH16E/FXFJV1kjO3ZgjG227aEvh0itGbiatHDtQG0py7piDcQrB9hCCvtk8RljQ9zanv5m7sa6jKSnNSFg40ArxymQAftPUlacmxKIebcWrL3kpX0rpK3rIl256T94+BYOTG5VeEHcVn2Xd2pmFLY5WmNxF/8YqND8gnR8cJxu+2PbUlzPFqS2Tn9r1r056bG159Hpw9/ysBPjszMEs7TsR58uzkh/W7VqU98QdK9oyRvS0zBBOXL08SdgQ2tD+prv5fsWi6U3/2mrNznPh8kADunH5kSeDLHXfvFmzekZv+xHUWvf+IiZYfCHDoyDVLSvL+7icXF9e9myUGqL7i80Bf2wzBJ19+EyVsCOw4F/s6d3O5YwQa2jLGl53jBGNnjk3YEdne/rw+d9MyUQMQDa48M5d8Nk2QF756YUVg/FhPV2G4KscMJKt447V4IkmCt47b0ouvHhwJlJSpGGJm0Qf3gHlPv5+ypIm237flblgiagiSEd7xgCAYuzRhS329q9dszhCDLGiaJkj+9tyGAE4/vrBmZ7moQfgLTs0RZGyWdhyd/Lxie7ZRZAXW982z5tmJPbVlomKQ6ua22lMiQd77oC5TzFKd/Qna8tMoZ1u2rxA1DKmJJGFHcw+nOXR8jaiYRvXw2JwNgVO3JzH0saoYR2X/z+OEDU12PmX/EjGQ9Q+/+xEWRD7rjs1sFxXzqBps3JcgLCgywotBNZGtPRUHrAjRZ5P7A2Ii+7/2HwZowfGHv9ZkmYdKRlOte4Y2lBzsvbTWEeNUyf3fksB1Jq0HHG7raQyKGkjZRl/pY8J6mLh+uWuDqJinlhUHvyIYh92AE6f7rucaSWB1QeU4GHs4YTs9rRNHVcU83TVFhd1EcvCn9hnCXsB4y7XRNWIeqnklWS0EB9u/PDxuN731wxdUxSxVVTJCha1J8P7pw7WfTVkMiNNHp+rENOYX1t8l53o+qa9///iA1UwfvHxlkVmoLCot3fBp5yvGH5/a9e47tR9v77KanroLlaJilv7qL68/jj+7e2Zneemaytp1H76wFgCJ499sFRXTzKmsr9/+/vrlJSW5hWvL1vYQnJ+wDcwlk+w+fCxgICKijutmBrKyQuUrjydBEkxMwDLmZoDYyVMVomKgKqmzipc3vCRIkHO/xu0iMf0qyYFju8VonWDepkmCJGfJvheETUQiM4yd3x8UNRnXv+YWQSLRcyPOu0NWMT00PZN8dKxEVAzW9df0ACTYv/3Tx+jvsgk8ezQWifesEhVzdd2ig4MkAY7uLVnRxpG2BGENiSd9Q1O/VouKwfq39YGxOMiBncWZWVtevPh8yB5iD+8MxLo3iorRLjkxHn8RZ6y7PuyIu6QLhy9aQ/zO971z9zf6VEx3ceMQX15Yl+uKqHswcaYhRlgBer69+aynKlNMVx2RcFN9bo4rIirrnrdX9MEGgLEfu28fCrtiwKryepXAnVt5x2kDTAwNtKzKzVQTElFHNYWofDMYrpgmjA8YuXGk2O9XMW2Vqs4696L5gQ8PbSvJyhDzVilq3unbkyTMDhzf/06531UjW1yzed2aU3OAyYHTB4pyfWLqWfnVRWsugzA3cPzo0sU+NTaRjEBBXW8CgJmBHG6qCWWIuauKaOCDAZKAiXGud39pUMzfrTw3NkfCsABi6uddeWKBKiJlJ8YSBIyKRG/bzjxRNT8RVZHSxnvkVNyUQLwYbnl/Z4GoWKKqSPDLKJ4mAQMCiNHOz4qLClXFHlVFCk90jZLAP4V0B5BP2vasC0mGWKY6Iv53f4qTAPD3AADTPUBO9xzZ4BNRUcsQUUfEV9MySpIAQKQkkZLzwXgifQEgI5c+eb8wR1TsVFVECg90jE/zTQGmTE48eHDz6zNnJ4kFDK8DQAIEMA8kSHJ2YH/JyqDYrDoqInnvHLrWe/mHCz23OtpuXGr5oW/sbvO5X07vqCktyMnoYnIBiw8/T5AE/yLA+S9Hrn9dV5qfLbarjoqI5BeGc8KFq4uLS0vyitesLy0Il6zwi6p0LGBg/ErvH0Mvpl+OjU/GYvFoZGJ8fHjo4W+//zk29ri/Zff6oryQioio61iMiKiqiIgj4rquiqqIqMxXlZ4FjEy2nr/Y3tH/6MqPl3t/6bza/uN3J09/f6bl9Nn2y60nj+1aVRBQUXV9fr9rNyKiqiqqklpVRVVFVPy/EQsX2Hml85efunu+O3Puh9bmE+fOnvi25VxzS/Ppb5ubT3xz7EjtkoCquhkZrlrP36wqhWcT4EI2dre/f3Cgv7O9/frNG+0dl651XL155crVa9evX7jWcf3ajSPlOSr2riK1fVzgZ59OjY5PjAzc/rW3r++3vnv3bt/p67vXf/fug9t3Bx7c/vV++9bFrrWp6NY/gAWO8WhkOhqbejQyNjQyOjY0PDL85+jI2ND42Oijp4MPx8dG+r4t9zt2phI4MEVwwcdcPJ6YeTEVnY5MRaamItPPp6JTTyORaGTq2dTzqUh04uYqcdXCVIKHowTTIAAk4vF4IhGPJ+LxmfhsfHYmHnsVi83MvZqJRZ487qgUUetSyTs5CzBtJkEASAJJEEgidQKxF9NTsWef+cSxK1Up7XxF0ABBIkn2louqRalKZV+SoDECfNWk4liTirz/kARNMkl2hUUdVRtS8R0aJWiYSPLZRyIi6jqOqt1IcUuMoHkmyYtVSzIkpTqOo2on6pT2kKCJAuTL4Z9P760qzJCUmtIuVGXj7wBoqEmmjv5x8/iH6/IdSakpLUFVPhglaK4AkokkOB+Ru2f3vFMcVEmpjqOq/w5VUVXXlYwsx1F1XXF9riPiGoCK7B0jaL5AMgmSxOzkUOeJHZWFAUmtjuOo/lOpVUXni4ioqoho+lNxm54TNGUAYMqZyOjD7gtHt5UtdiSlOq6j+k+ZqMqi40mCRo2UTI2pP7rPf7ajMpwpKdVxHdW/pilNRFXC5wnQxDE/CTD1y9Hucw1VhT5JqY7rqL7Jm6qqvkbnpzkVKb2NJGj0SMnUsT9vt3yyqdgvKdVxHVUVkdxwMMvniKjM19SSUjV9qSPuvkEStEEAyUQSTDn7pPf7g9Ul2ZLacZ2mvhuX244f3ru9pmxJwJWUvmAoN5itkq5VVaSgdRqgVQLJRBJMGR/r/f7T2uJsEZGvSDLxcmKkv7P97LGm/R/tPHDkq2/PnW8727RnSzpSVREp3dsNgjYKJBNJMOXM+J3vD1U3IwG+aTwaTTB1MjqeflRFJFTZdC9GghYLJJNJ8E1BzOebAiCZblRE/Mu2tYySAC0YSCaSSPGmADCPJID0oiKas/n0YBwE6BWmE1WRpXu7nydIgt5hulBVEVl7pv8lSYBeYnpQFRF3U/OjJAnQY0wDqiriFO4494gEQM9xwVMVkYKqY30xEqAXucCpimQV7rgRIQnQm1zQVEQC75x6MEsSoFe5cKmqSO7Bnx/HSYAe5gKlqiJS1XLnJUmAnuYCpKoiIvnbzo+ABECPc4FRVZlf8O6BmzMkAXqfC4mqiojkLK8+3D1NEqAnumCoqoi4i8sbrj+MJEgA9EgXBFWV+cGtZ/uezpAkQO/03+eIOqoiqiqaUkREC6obL/4+myAJAPRS/1WqrqiKuqoqruuqI/Od/Ipdx28McT4Aeq3/qjdVVZmfsThcVnegrX+WJJMAvdh/n6qkdEMrqt5ram3tn5ojCYBe7b9GXysirs+fu/K9wx2DL2NIJkgSoIf7b1BVlTcsqDnQeun+01gMTAmA3u4/pirznUBhYW5+YeXetjvjL2c4H/PpAf9DqiKaU7huz7nLvXe6uroeRTkf8+kV/zMqkllU33wvwjfEfHrK/4Q6ItXnH04lSLwhved/QEUKzz1NkAToZf99Ks7230gCoLf9t6nkfh0hQO/7b1LRkrY4QS/873LKLs0Q9OpU3Q0/xwl6d7JxgAQ9O5W6EQL07FQ2jDNJ7/yvqax4SNDDk3A7Qe9ONXAoBi9P9MNhgt6dSkkPQe9OJXQyBk/PqZ8i6OHJ8usEvbyMpufw9HR1H0HvTiX01SuPr2KAXvzrVBcdiRMenkjtAEHvTiXQGqcn/zqtGiQ8PJXc0zGPr24UoHenmteapEefQnTbCOHhqYSuJkEPT2TTM3p5Krlnkx7f5iGCHp44zQA9PJVlv9HLU8k6MO3xLb9N0NPbEfX0VALnCXr44mz83ePzf/PK41s2QNDL1z0Jj2/pZYKe/rYRr+9ygh7/U8Ljm6PXD8/vrf/f+v+t/9/6/63/3/r//4UAVlA4IFZDAADQRQGdASqAAeABPkkijkWioialo7FrSNAJCWdu4XHOJRk7/Z/k6rWSfmeev1l7Yku8r+dv1F50/TT5hvQI/dv1R/tV+x3uzenv0B/6x/juuW/tv/I9iv9VfTu9lz9vP27+Ab+P/1//w/n/8gHoAeoZ/AOy5/wH4UftV8t+lH5V+fvo5+xy3fgrJK+c/qOPZgEfmH9n4aTRH/Z+4j4SO53q73wf73/2PY3/p+PT+W/7/sJf0f/C/8r7gPpt/1v/d/tfTB+gf67/2f7X4Bv5h/YP+p/ifbL9q37YexV+s3/cKunpNQsilenpNQsilenpNQsilenpNQsilenpNQsilehb9mGBlMPvgA6Gr5Uo9vqrSahZFK9PSaPa5/uMXWDTEFyMZ7dXE/1fBsp4CBNpbCEB+Z/+0sQ3oj6lkZIatwA5cf2ZAX7tazzi6kOafgs/XU8ApaNXHzcuRcl0xwZdfe4NDGCb9ix+XlAODl9i+loyxLW2M9Pl2Db/ssSwWrSDm1Mh6ek1Cx4zw+AnrA9nEHLQxe2DK5fq4DLpRUPjGZtrakSOwNmM55YhhObjUiW4+mwaUluOOpWmeWNY2gq/Zby42ShdSdQbGFcNe7Ws84unChQ7E3QtWsvsvTZO7DgAZjbRpB0K8erxQW74FBHPU2MA/YxZlUZLEViyU3KfF3UeSdrtRpGFuJCxUnlW11Qo6VMwBWAgWJ4qLCfiq0moI9Q9uaOuVnC7hC33dojIiGDcJvDfcm25E6S+aA46IlPZlQfjJvE7d2JYkvCmMw6fA7cwhDjFVuI9dynOz49iF5jtLPK6kH5jLDiqXUh6ekqpYs2aTlWORDupSLpk3jLv3nnQoE6lZ4BfI9kDJwnt2IlHbAEXVmXxG9etlOqPz/GHVniVphg3Q0TAkcNPxi4ZkGGQ9PSaLi/E/z+XFnKt4FnfP7QmqHOLC2RUWrnAOGr6uPSAzpiufnFEXJ0i84FoMKyGoxPNDrEmDkOPZdtHGePtxguGZveyuh3tvvI+dfu1rJ9p2B/zIV1uLQoeQWyDVdzh89W5PvC7OX7P7EbywmIeekTHuuInbSlp4+bMm26r9aK9lgKL2p4XEmdjY2fdQvJfqEGj6T7JkUIXGxc7LZqNVaTRyiBEYTo4zWj36xpZLmFG7+f/M3DS/uINrOdcaUY+0wndJLgHXPJ2cqokRRHpJOg7Kvj8u9O0Omf+SHfzF3KbLrkXWENGGOHUIBGo0hK9dnPwG8qoMYQxUhfu1rHzIHia2qaDjoLfqPgGu8YZXPIDLjWTXJLc9P/ORQJlTrq35JNjBcv7p8A3c9y9tCTTKg7WU1WWRslJLuQ7oH0vBKmst/MCBEFCbnlXu7+SyJ6a5bEzIenoD6ZaECWh8TO4f/O5VUu7HZPXZn/1Ey0I+i/0GRJ0K4npevn4b2ZRUwqQZ7EH86c4fpZSYubWAVYUZNzqSmTSZkAWxdVFFbM1CpK3eXWvLqXjgW5pw95eN1HrqxcJ69iI0XM+uyYy7qW+2Xo8XsmKbWwj+VgkIZE6hdp7s/C+McKfEYXr5fbPbnuShq73m9CaoGRQQ8Cagf5ZCB/x1nIcqtdb/fqLIu8t0VEvkmcGV8J4dJC4upDlcB2XSLu+57WGqmo+HMW/LV7cWye7xBrTGBQXuN7o88eGqd4BkgnCySP+9yGXlZVtodU9ae6o4mFrUurGCQFc1SDBSv24m8cZyr17J2vnz+bqTCXu1rH3002nxRi9xJa538ONnSrYiinPTn3tM/ZL6l8ymfZI7eIjLpEY6Wh5lU8u4RjVgAYFKY6gQBolA5ghiu9alfVPGZrpz8ytE2EQuLV7OGXGIRGYM2+CvBG6kODoPO3lSxWPyKveuv+dWSs0pDct3Q9ot5h0BJYmuTIS0zYnlXFjYFO3BzdDvvSf7W2RMnWdHssbxQA/KXu8+CNkSjMAi7QJsPtmDQ9VrKSiCS6stVvcrvqqXXjdR/UBB/GNO8xX8WzIr9NgPcFplntOl8ZgdzKhiSFPdN2uuBFnaZ5LCkPDYEdgLKC3aXwelyek3s5kL/v7qopuAo/cH5/8cgbPUahP0utH2h/CkEJc8orkkaq0mlrRjkRRzr48m4TYu6iUr1EVdL2nJQx4wBbkCKeaoRO3Giyig1jiGP2Cwe1pPXiKiOq2m5/VHjc6nqhGz8mmcqG6rppWqusek1CyKV6KPry/nbyxCrhJXivHVj/K/WlLwuWfrdrJodzhLUm1v6HBbeVEqBUVWsRdEhlA5qdZeIR5Ip0gge7TfB4YA6Lzn5Pd09cqDq/v1wUGrFtyGVGXWaECV1ReMbrIPSZ+AI5H19v57aQnO7DT7k3tThsb5EV17daevIuO+59fZY5L+Wnc9i40UiarY6FgcrBRLMX5XGtLAqlUGwzNuZCtN0mX4Rxyd/1P4B5EKlyFvMJuvAG8HsHbrT+rYl07t2iDMOj8wJUq1qsLEjJ//V7/MFExQTrivC8DZ/GXhROgGP0KAnaoUb9gp7UFXlpYQzYt6ytlY6xjtJTTppdBEKdKNp9d/e4gdryS76QwqB4ZjUI4/1k23LaV0WtpXtNhujRYFdUNks1ASIiU91K7UkHkiBojK6r6FJjEbnxrk2hQ7IZBvMEmDJB/M4IWUvHWPC0CZRaiW1y3GQGkwXdH93GQMVBgfIK5V5gB85R63xkmVNmlVGZHaPCJuq4sufTrqmQSceAvF5LNfpxFB8iMZd5EKBCoa/1w/iwkC5ZEH2C9TODrnpHVTj2tNVQ8ja+if84anGUkWG+d8E5Z8YRintfEQwC4LQdnA9OEY7l4Zp4tezsWkAmYL1emImFQH6Ebr1dfczuyKkJC82ZXD+iuRDRUhT7Qaq2F6uNOyOrlQZZalF64gh8a+rBXrG8DQ6A0TZGE8rut/5pkf9kCxhNe9clXaYgtSfFO3RtzTEaAwqvpEF5wg5dK8e1hd2QijW6PxZUPB7h6lUJjLdXiqn41PMD+MoB7ykB5YT8/9s1iSfTWGJaUTOQ6rEnwfivzoHqvn+WjuPZnAi4tVlNgSjmVzGq4boe7/kzDjOKAbn/PlfBfGnnAsAMcAgvqy2F2Gd7HO1K3ZTtBRTEO5+SFNUXU14b4iXC7ff62gX1ziXRbSzWiShdY1PejG4eHJ/yJQoHmvbGOl+To9lWdAMIOxET0/hHW+q1y4xpbIp2ILb16B738aN/OANzizOPL9atgnNgEiaCIAc8Jn/4dJ3ZpvO6hk1DiHVIs2O1ijdy2nTl/c3+ggH/TF8MuZ9lhAa+NxjiTP5hDsZBGxDr6GrrPk21J+1jlAK+6ZzV508rM8dB7QSI65V8aJegeHVKxPR9n19Y1ihu/xQIQcGsouW5Oy49P7UdvvnP27f6bUdBeTD8KvsK6VEJQNepmJEO4M6n1+pM7Nlvbb5EkYeleT7x0cFoAnCIWOUjkfKjnnnqbVLAMVHA9KWXxBPTjayqRIgZKTnnXiDtlcbHj9oCoWPZsAAD+/A2gAAAAAAAAAAAAN8UL4yLW52d0jaHWzykmU0D7P16Q0JvPoOP7GzcOCNDQQmVw3i+io7DnGeFn3Qe3C1j0sNMa0ubJMXEswoy0gbjp/PHWPr6SH4DAM2DulaT6ea/9TD1iEQSLj2MJ0J5GKj7LQ0170E79MhM5Xo4Yg4Hd+l4AV8AjDAGnh1kvQSSQtwAAAgPxRJUDugZL5kwwVWzEmssDVLrxZZeBLGy0A7hQWVxbo/4fhkG2LJ9hbMYdXW9iHuY8AWihelszOHwJQlENnk91zYeaShnxu669pEMbqSoGILyY0fcDKvN/0dxk/icLGILD+spvI+7cPcQPrAhhXS/efsC82MG5CH/BssOsX+srUMDMIK5zZ3+iWJEG7aoRnVUbfBsmKfcL0jE4RzKSffGYnBrTlea+jjO7Z89uRMmo9KJYWJJ1bDP0f88J38dyHqG+Esr7VVdP6YeRXyYdb1i9yWe2NneJ64u9ofkmerdwn9u5/TiStBbO+IsPyc3Y0v2a5p9hcMZdxciFZB6SH705SDeu1wNv9ef/hYnFEn+VjsgqyZK5X3pfVLCl3DDS8XrnaWABEGopjqQkng2zZnJFGQbhXaEa+4ZTZ6WWwAA6jgfE/zU+N3PpQBT+D//CdN4MP/rNhiD6mxcTgVRBSK5y1nKsGWYreSe6PniSZRy6uV3b+VbL2WeHBI+Fc0iOzRoGs4LyBfwDQELn9oKO9MOXRHBuoQ+zgFmauwqtX0jxTRQu3ZU+CTLxltEWwFw8Azq3GiyBMSQxUEBuOFmRHvgs+7HAMIn8iQXj6GHri3lleAhOHNVon08TpIgIHFP88znVKj5KiDrXwO0eDRq1AvbxvRDCTu7YMpTAUZ2TM/iPOJbXhutmUhpeDI/SE7euuNNbHZCblF3wXc7fzIoZYMENMQsDtv1T9ncDlmhg96jJWwWRuyXkPh82X4C7DJWFhXcf/+stAdDjHEgCzIxcxPB+VON8nbDUBDngeXZUKQof9ehvPPw5l0uPOFl2Kx255KOx8UoOVeateXNiuunyKhMDmQ/Dgo3fvas9JL8ZPWnqv/4SgDb0oQ2CebOspW5UHVSMYGrx7ubUBrJRwbcWni7TV5VNQJ5FheEG289N28CcXamH/59Mwq0zAIDVOEr6yOwwjGWrqTaPLHj2JCcNzEWxwSAHnuRhheZCiNaAH1V/uAAAJHNrTrfjsKdnNuMliFmkb52F9P5f6OAy6yY5oyOd2JZDliAUt7rm7BmSqPsd7odchUJkVAyoN5mXaeNQ6IXGA7/jFsCK6Ll8GvzI4LWERAzDEDLt549f3dZfnv9+qFThPz76u9F9LRNISiZiYdvML9N6giuRWBI/YzRGd4qWcF0fzJ4Y+FywQt1rY7tcICd1I1hn5HKdjX/wEvT0GKp5u8OSKVdUl9CHpYZ5mi+9ZN71qes2i6ju8akWymr+YxMyNC+Ymk0SXGVC9N5RkY1rmK54SGumaKtA3BrsyTWoVOED2YsRrPSBnWJD2yJnKxx0mOndVfzfC9EDsyQbB7ThWI6nLcAR7nbpRuvkHW2eIK/0A5tvXstE4zDEv+QDOn0Z4wwpL2i0ie7J/x8Xr/qY4y9ShtvYAGCOhZ8zuaUgJi3x3dqcD1lC7awh2NWMYA9hjGssSIT/FTOosFwc/3HcAfGaiCZ2olhPQHWv3TJtF0m/a2ilsN8pfF8T3ymkLax8QgUfHcBQzjyS7JAR5J9MRKr9FF6OHhiyu3PKoeryoYINrrFrT9rWcyOiPvPUk91e9w8ebzFVdQNscPZh6iCAMT39mHrexQfKSFonsrCu986Lj8iY3VDwlT18xchQe3qcDq02/ZJh+FXsX3OGXzNneob10rUDqfrUbkaLIFI93No4ABJv05iA30fpL6Ua5Xec9YEi+3+86T8zV23TQoZgzafJZjgdRhGmol2GcqoqtSc5DuEjb1L0KncvEQatnDCHYqFRqlxxmLeU0WaaxKyGVKE4NSEHVdLtQ4qJPAY1aFdJReTE11iCGdRZTSl6tgB4WTj/NCqgx+kWO2Tdm0/LnGyg9D0aeZFwlj3lW2t4fnU7A0U7xNKVEs3k/IlAQLrO5ioV0FWVyBPlkZtMQitwjQeLktDwZuhoOawDmqmBWOx+28n02eKLvu/GdkTGWJGNdfqObOZMcHkmCNO1WEiYVvaAiGnTTJWURXJIn7rNMJRgVUyHAxA0LVXP01yp8p2fGePAroqGvhdFeOVRG+mCBgtNPeHKebHQPDEqu8M8KvWrpekCqywsIAaT9UPmEQhG3rUZQo3RDypcY2cUoJQ6oTrr/AcZccBwwtLt8FXrHheqUsnYcKup5a92XtkFxRCqGflPatgiKAN7pWEzGCwtEqWeA4WQ2Y6A0Y3UxMJc7UJ85FE1W7L1ntztF7RC7PFeloZGu9HVOQFyZYDAgvNbZXrapVAW/sMxjWHRntof0/nz2G3nhyYXOx2B6rKiWSVeEqsLU2+LHXZdnYoRx0qT+oJAStAqjXPMyYE8bOYpRoTXOeK5M98fhWx5N8UP8/9w/Ae/HC4QgOFrUTxIPIVpbonvnS/j8ga2+Etp+Do7+Zba7oi+8XpiSaqqfPIWxNkz1w6o493Dt2WHA+ba8a6JGb7OBRLop0Jx2NjjyC2QFQ6Dz5TPtcP/o9DZs1fk5xRQu4VkmrBCteAv0+gIZD8ACnM5t9E3b7oc4feLuDBC6TxghLRUuUaGa+5AZtZH3sOxE2LhycRtvk2nc1NG2Q71F+l/vM5wZ3lkY6zR0zlNstgZR8TcabLqdyCj801mctbmIgZCaoIdD9HOd0AiFIKITlaBzqGo7CdcP1saMy93Swaq8CM67xrHLqi3c2iOt2dpMgqSUVXqF0Spoj5YShYtoOxdN93dd9XTenTfdQ4Jj4Xfr+9coxzExLNmQrd3saofh7PkAFh38DyVqgU8F0oLYKYk6Lw7MPHbqNX+rIPBXQBTNt+JXLiS4zgmqJXYm5UfsNIiUnfvLEZ5gNx1GoDD2MUxB8AhAYKBXQWpJeP+E62/IOWpA8qaNfADxocAdj3mr7i0zbOmdnba1Vpe2kxrlhIaZMffSrV3kxp/D//wHKlrjRNapChHW1CKD4phi5bu+jO5/S0NWr4q1FMFOeyYqr109x6aIzRu/Y+Ix/5JbmNdnqUlYJ1GdLj/euP/IT6MSPwf0gqS3E7qHnOYQssHMHjl3jDCy0ADA4Y+bwOnLZvhsjXSX8TFKhMqMcpB0tW9UqALJnoU+5BwPCTgEaMbVUOdWDrshXjeAID0HHrnllT4AeklFl1FlxO/K2+Nr+KelIZIwD4HccdKFsGfpN3zbh/6PFjPyWzPLVSjTU5uE8vGdO5gN2qr2P767hxl6ABLN5DEHX8rz4AIxVe/Zhkcr0Ii/3t6pqvqWU5Rf+1dnDVj7fIXMLEacsX3skMdYbbenWu4TO4iCP/YqVG+l3CXoC9LNlYfz76FeNcPNHLASizkU2mHddA8GKaNfq6KSR9/QdQbyYV88Bn4k6gBipenDecqyS3iH0UsEYGa0bRoIM7HfbEJtrVd2tMTPP85mNDlv429k3r6VuQGCevWXPB5gtNvsfwe2i9QX+Nz/7kfP6/wWA0s/5JlwWAmzFNt/FYCKjdNh0ZlYr6REAld/fULVg2YP1+/qheb2U99d0KZkpP6AAU6VZRYsz5BOfa5qJlNVXr7yDnzx4vO8MtZviemQe1T6MAskkdVz8myyzfvH5WSiVGrZJqp7Ad099hfL0Cufd79ZsMNB0t29xJUBiPiQ3BkrT3Px86wfd/5q6YlUaPDzMEsZNDUFKysroLfM7A3G2Q9sPv33RbIzS/ickNpfazOOYsf//bRk2nDos8yvrO33Ue5R902sA4fxnLCkyotv1IopeHdVHmVeEGONB2OLEK0df/OaLZI29Yh9D2j6r0aI/g3IAB1Z95L3pBfz+61zKMj02p+udzlnwuVFdcobkBa5w0xit6Rajp7sezNY7qHAjzhUiRP5k+M/or3wpudyQpkcZ+DbPULIv+lxDUojq9QmllzPEufe/BID+k7VXcXuOSKwYJzj+IcBzIC7AGglxMQ17lvz36FUCzLqwn0N5B0koAqD/+Bs6HYLWw8JWgnzWLCdhvqEtsRrXPStfzek60NflMdp3pQtu02dwK9RG8ur0JTCIyTZy20Y1rvUv7st4Peiqsl2fSu+Y0eyHH9UvExv7BdfHjwO/kvAxxWqUtT14MQH/NvZ/xqpp0hBKba35JRRMpQGEONv5ogo0UZb7NxOzOCIi5kYiGGSAPbPE0ueLjYZJLxqlcGHlPolQsre5/Am0dtiPlA3ZFebA050vJCwTMwoZypaTOLQurLXioIxI8HGbI5NuLtGjk/mUGRqDIyYhgiG25jAj6yjfwEVre0cUTKslWPOklOi7SNOrOXathGkfWL0D327D6LH50fGR3DCX8qTzAO5RZ3iFw7IjQLOuh2cgxMHNMPQgrR/1diA4qQVl6m/2edGB0JQbjtYAZBYGeV7Ct48gjr3cZ1v1YyS8pDyFRT/SDW1c0MFxqJzlnA9wlz0vQXk8B28K2rDbEf/MYxGjkvHgNfk9lTKfSAwqTwaSzhBFr1xcpL7TWoUY8hj5Hf0Af2vrQVmmOSng7UoEDm0SbQBzvHhZCV7W8Iyp6dXBUU6tDJS0RYhgId1S0GDhd8gaxnDgAzBqkVnSwgzYTU0/mugW4rkuwpSbcXVWdPiKkHGD07DKQtcG1U+urPC8pl7FShurVcaVE2e62+FKd6UelJgjO75yXdSMb69+emIhxIBUaopKu4h5cAhPjXHMcPmedF6SlywffqVcE5Zy46PTwkoZ09Hi17r++gTuGP+Aq+SyJI50HtfOQCdcXGFLL1HmRmFyULdDbZ/zjs1Ju19qAFjd+YkPgz/PIz88SVve+zi0S72bHE4qSvhBPIL5Qbt1xznpE1cQdQl1d7XA5jiaIVwf6GHDEK9INnzNQoS7LYomSsiZfUnyqP7mKR8+UWUcuJEnL1NJ0Es9YrAA5M3+fRUAUTOovnt9CXJeaXlS3+K1u7wEeCvk2W8qGgt0SrvCNflo6R0Un79ZHj0Xb9tML9hylIAXm2wFFaxz2S6XQ8JD1uWeBai+K6Tq0kebHRaNTpdeEP4n7+GDHoiRkwnLZ/3adZzNyjAdnmPmo+tGeFAx0TMymW/K5/L0kDLUyEC0KeYbL0G96tqgRzDN78AGxL1KcacgZxnM3HEjAuBpRe++1vr2Gmd9qnv/tpK5rHrVOwhuqYp/TpIENQVy5kl9PgJhI2ANGeCjOKpyDhWO/cjuBrgfjyR3CQ9QYztZDMUkU3Py5p98ejhikawAgqGtfdkXLPGsaNjDYRVvdb6VT6iX4nFmnAZKVONoA5PVP5cKbmn/uEtEPm1R6bxT5JujjHjgaRvw83DbZIOFVij/54fmCzpsOWR6f98aOIMWR86MQW72ZxE410xgfadoBrzVf6inyiBtZwgcz2fq/eyApQpEzbdHScoGTddXmQXXYgXy0cwBk0RQVWK14d8+aGmXgdxnjytLwHBxz25OpdV1ETyQ4sIkTp79Wf7rP/silq4etTpNNHdPTI/PnfuK140luEfEoqbWG/cSt8XQjjTUxPobHSYZG4eXS8q1EAkE9YNzR+3ZaYpXST9/VeWiO+n99BUYON9ijGitwkoS8wy1BRvt4KEzdYN4CcTVxCq1kpiHva3zhPfdf5sSgUeJZ1i+JuZI3bYZs44fq3jP/wNGn48Aie0wXqTFt7wyLtpMYC55p2ZVG+Ep3NCVssG5ZEy7BEc9bgE1Bp1lgZVypyn6y4YhaBxWMP80oziknGW+WIAkj6nTemnMn6dIUbACwHi18/Nj78YGJtVFm5ElV/RF5f4cgc/eYpQgV5eeVRv/sHgjsfyiHrn+106Ar2HdrmWlMyBs/ht0hW4uA3Z/PEmuRrmywb+fQ6TWKxL5CeSAbXzKPUJz1KOUuBh39Y2SDAYHdoWOuZKSlwI9F416mX/LUfIhzktMzKoFIkS7gbglJEV6qvOd9O5+uvjjk8YpcU49OQNCPm8yhv5TLCLoFGS6XpbvAo/rYNv3V+z3EAW6E21xaLerRuUC6oJnoN1m0lkLJxx6T+9brdRc3qms1wEPvmLe0ckRHM37YGwICsPG+jmYLTA9FIMbMzsbp+IEZ/7P+kp2FPa18WnEg05i4VbeFERwxJcZLxVPtVC31sAh6Ucnz55/VHy1CCAQBu9ME54w3RIlzn2eDNLmFvhii+lDqzyn7qGAzEWOnR3xFCHDEB23nESmZgApFqMgeTLoCHb5HPcbPEj64ARbpVXXMp6S895a7b9aRGITL67n4ttGen89m0PUcCsurw0G756sYXoX5Rrp1+mFSBLDV/igJ3PN/ueWvYbavRWhBRph0m8KFMCf0lqs58LGLpw+pDsAZYESphJGcm141yunrLLX+/5gSDOWKtDUGNvUAt7wlUXW6LQCnvK/o1g3vbC2Kc+oiqifTP88wSnrRdTu1k4q1XaeOcZj+QZzS1N2W93stfiboGodxEYOsaRO2AJFV1xMbPGvomUa5dJuc9tjgVXZ2r4aQ+PGfScyW7F4O/Hn+jl6GTCKXvkdqlsqgEQweQ451WzmysiwocNdRtxd5W4rCL60yqVl1eRLhuHlsAzXBn8FIgtmXp5fOtkqug6IlQ6kyvcy+/adwqMt3SnaZoQIuXTL8ofSGRNeQAXvqgMkUWeIBqZat9dXECkOxArI0cUmFmrUIM/u2WA/TAwlAi+UtGIpELxCJFc6xAV/IXrWH/nCkbWYaznU+RrXj6jrqcNULqbxUrM4Z3xUj6dzRznBkRJynvcKZfzdkJ8kY6BdQ0CwmeBYVa0ogSki61IpxKBGK8QI8exvJuoKod3jYkCyaOXZWWHcx6gotDXRHtka0UPnmfQpganrg+BXPb65ORE6WCupowy9FDWc1dcee/VKl7QW2icuT7Vw/cfuPmATgyszRqBPiZP0NOvx6LislRuYzdDKpz+Qdj64cDU3/9egZR1OnoDMqn0RLRgepQnT1Y1RPDzQ77j4fTq6LSpHDcCSAq8pddPQ5smn0a0oTuNrFTq5Kz1eiZrmVoPREvTE29u0j/uANsZYH2fiaC0voExxmRbDiedIrg7hTBEIfugrS9UOiS2wfmHuRxYAAaze1jy0bkKP8RRi2ptOot83xXDxk4Iz9g/7pHybdo8dwGHLz9cfvQw1qOH7VrUxieDk6gKd3vZROeMKIT2txEOwLRlaJ5bgDiXjovXu0ga3gy+PkIGLsJcQeIT/E0r9Tl4NkXkytBhyrUcdN3xUXog7sfNFo9UsuZX3O5C7oKIIDWmR9p83fjSk5+/zd9/2E9PX0UWQfmMAK5EKJQW8H6cCKDAcwdzK8CeNCHL8UWPzyYVBKOyA/MNDMxid+huv3w6LNhOJg8fcmAINPh3jIbJcxU2I6Klj61ehopVftJ2uXUp2JF2/sbpkWLOR/5gbUeQjtoQuBHfeW6ZmQqAJ0mJi42NxLaSssYWR/D+TuymYTxqqQqKbV+HcuMDAnKeE5Hi809W+6IVthdZuNBttkyEWw8ehtJ0c9mMJylmL4CskDCqd2NRZoSOMsU7fW2Rc6RwxRcyCkvYQUMpxhv6mAk57RSUDuSjbUZ61XAN0rakYCS+MlLu6JK3wEe/SLEPhiePZHzdXF+aQLU/oitEdSSGBb/wvNCMdjFd2b/wZvK9MOECVgBCKmXP6UbR42t5p9+7JoApTno3XKu7H2pPpOZ9mYdmF/ivPCp4JzxnF+9QBICtTSfO97tdBgQJFZ58J82zADOD01ycCC7HOqzJyw/eMB8LyMWeBQ2CL5/oazHjksFz7KTVXyxPU0xkS/N3+gqm0SHfxDAg4q3U9DcLkwZdASeZpGlSm0d+eAQ7B1qh4OzL0LJzqDSmO5l+EdhgxbN4qn8wlsuY4TI1/aSyAnA6pY7yTm/t8mlXzz80EUtqLQXp+GxcynbsIOPPJ9u/XdihHoGrIaAa72PQJuH7+a9dDFocq9KksYXGRwW5Xse9mAQznNvmThRRKAFqUrubF+YHQ9kHVysyFSswkt9u+TtQO8qjUBetVYvlyCy38uWooRRMBUD3Wq25F8ZjIwPvSqw15XQHbzgHTd3rDO2sa5Jdzbn5xWi9RyAkkadjBQpgu9tKM7G0/+EP784t9emSAoNuMxpiDpJHJDny+6UIkpIFYfl82odIKml451IKMZzM4YfNLdin26ZdKTBaAp1LhwFFQydnijGpMbLz/hRvn3RLlqSbaJte5xDx3lkSd6Ee1GGYvV6wlXJgwrPdbxF50J80ERBGTfHhd3KsvzUIfi/UD7wKCrWobT978H4eprXpqtMLhmg4V9lLBwOFMxqFUGncVMhCRdG72+wruXvP1Q6L/3qSu7+7Tdm8zQc8YNO32dAgTX99zqZUv4fEOtQDaBRDoP11duD3iKt8vFwhppQYXHfoZn21ZtTm+pFNs74Uh8m/w6fzWi5jrzPCf/A0wt2uci/YedqtM6WDYXsCnLxByanmSsAvT/+pbNi4LhYgFzIWSbWEgs8MzeQN2LlaLqIn3MKCv7O7L8OlDi2y6GuoR928wgLlB5Zoyc12amn9G/wnKgGJ3cZDCwRng6x0Cc5c8hkYJL1HAySrx2huvte20AXFx3HZ6Iq7cObqJcePbqWiFdb7sDHQHyqHiBxnzhC96Wzsx7EcRLu4V7WL2m/2B9pnVpwgfN+/t1/YRnlRM0YppxjEkMfyudEKvYtS5dOz6HjddH4gSJutFnOV/y1pYhZQmjQ8a92ajWqV2yJBOxifRtbf6YXpx+lLY0btBozb4v6cVsflCEDlRKhtUH7Et7hzkt0jaYE4w84O+/XStLZ4IgoKwB1335kT6G8wxoxgZqOTewhLHPffEFlH39IRP77r4qQGGXYgnBVLmYYbvSZEaU9jfkD82BLlucP+i2Yrri+4pbm5Nw6C5Adbv3LJhYXBmVazyVJ/lYCMpqOelZhjLX1R42HNirY/uXVR29Rf4oc7CUdXF0bfAxsgunQe3gQEjLhmKEWctjEuJyEOZMT+UJaKY3MELl/j/7Pc3JjbdytO6ceRmKjI+w/tCveeyMjVFSt/BR4gv3WDBQ4FJguF3te6T7K08l6BXarVjjIp1U8fd9HZXAY0tEqPQQxNGXCmFyHooqMsJD+bAleYgws8tXVXDkOhybLVydVdZ+2OacX3R9+yxECrtIVmxFsrxvWlnA/a0TFNWsn1jHikmOpcYnM0ur7sCZp9GKjtCDbT5PEorvxGN0+2MINcoMp3xb+YrjbqQQdmKBpriZPPIiylqP5GCxyVULSqfxgkPrZsJ1P1VC26qGU+pXEOItsirCjVqJGtsPVFVb7XxW0MPvLb/sOq5fUoCL1+wc/rHM34e4As303i245FVpNh0oNZpYXQ7c06NGSnzgbyteehHlB1dUV1Cqp5E4dqlOGi73k9R6ORtYK1DjXmYMAdeUIABDxVFH3E1Vm2HcF2FbgmWUgu3eKlhAciLMBeeCXshRRYsTyEqOG/wyD/XfnmDvwWUhFCBCdsQIzxMWc+ePVtIzHzHJP/CiMO3ywQs7Z/orz03Sf9W5Uhqf01uSXehRA+N4XAizuKWi+4Gd+Q1p7Ca53AkiSHphp6oGAZ8eFgsZl0U9Yi3sgB5Z1ErS92VKiH39U48Tfjwnk18c09ka0571ilbDQH7NQR+3D/jK0VM4evCf8MlIWuUgsZo+zee+ELjyxEqLn02KrveFvtIi8/WLcKSyElmj1m4GiL40z4qS3+c5z707PEveZU4lYBTXYegjeIQm02ntzWAbwQvui5RXiW4rhB75iVMl9gIVg0fOVqQqqRqZedGUr3ME0S7RwEk+o20P82IyCXfKE386+Rpr393fPcbJQsiNUP2TMREfVcc0jQFUmAUGkbQoxsKBj7lk85ZlXYaj3bcN4lduhbskyWw7rlEIAlfuX8F0ob1Na30Nv8uo0SyMv6ozclTvKKGr8YIn4rNxxnN/X/J/KXCNMcPdUtN2q2b/eTa9fba9t8U+nhmt5pmEZAy435fLm8PeaynXqN/eSlPMyqU7wbkkif/IleSnsNAQ7N+urZ+MSqKo+XWmXnKEIJ9wdTE/9K1Qi8LDN4ARzmsVtZ4u85vQVaGfjaB+RvBHD6pVmNrzWLlIhojUlFk7jvHAOY6P42WJ8XCuSETS3ANNGqw/0FwxkJP9XqmBllH7Vdq/kWuoauG7EJ/iXY+uE1OkrkmO3DrYrZTv72x8yygmA3nDiITloBqblksMp/hpYcY+wKHAYHD4xmK8K5Li4ga0LExp32SOJELFupWZ0To0EHjN6jRBC3lBOsHWC4Y2AB1KUveQTroqtCmfnU093UpQHwdSba8uvbflrc8m3fDlEcTV1OGFoiTVK7XlGY9rMtUVghbOHXfnsNCGhnfHyQhnqzvdewaGd4DeVu12IKA2ACP7TJ4eV6+1I7AEYcCD5ACB2pEwekEbA+dPHg5If6RDFgWDjyZqcRJiqbyvkFNp2X9i9dOrf4yiAm4e3nGA0sbrwU0BLrSJqiTkfwT8lwbtDgC2p0MrfRZ4XTTrHFxO2sq4aIoO6rS8awIKGuhs3QZ0kAWSUGOLTvAF0qTgMwp0F92SVq3xHn5AgWnhP0e9mmy5mULcLOWIriCuer+epnySASSBsdkoZAFJv8uIz8DV1nXMKhE7XmkWC5LQSrcWjVXp7uwrHwaEqVYQas7d02dsvYGhzXFg/yvQJw+HCVUk//FO9d8vLbERrqwK0yviAYaBm7KtPxO7so1j1FkmTlQRS9sdRHRlgOJjQ5GlG297hZ86crcsEUuxpK6ZqNeL0FiQIcIRHOI//Px+LJFs/V+2xf1aC6SGZUGGA+/xD6QSg+QKnwN/pNs2saxg0JmVjqBgvN+aAiFZiKMnS5J3H11Kn74aLLmH78j0QL/pzvyTGSq4REwD++/sB5iBWZteIhz9NzOsLAUCLG09wBCKsEaDuAAReK+w/OWxv32jULZErfzUyE+/oCZmhUhST+BEJp4Aj6F6e8mWa+YZn58m5n0bfla++pKjLlPBDPmORrlsFX1c+ZKLTcvht85gtJuEIT+gSMw9+8GPI68F/SkJAJC1e9vw90t1aysLyezuvce6Gje+OOkkjc4OnCfD3KDJmb736HeUrFimq8gmcjWFiIc8fMywbwuteZCUqCx5i4sZ7x7iNgz/opCzVD8tfilM5z4MTzCbU7hgY7064tMi4K12C5KuWnR1qaX3zi5kIkli6AHPVAS6ju9rSzi0JirSpT2AcP0C9bwU+EmQx6dNmpKWfFZuE/ojzZHP131wm8nskkLDdT4+pE38PeC4UIbPeilhks5hPFV/Lt7CowuxR0tcQCoGlD0znCxatNJEV5TSzC2wlBG8TksF8P11rUsxPhqTOG+qresaLDIPy9BkiIgqFE/vD4VQp70iQmP1Ka3/cpHPqGM72hxEDHTanVe+nQ5h3J+tIopz+HgCKYiY5ckVlFqh8aPD5HfKCb4zs2flJUkYeOKjl5AOo9YPkd5PQhS5SvbeUwdhwdNLMvnzerMhIjbF6szfxOJFDJ8IFVXdcwMvFNe6LObiWWjzuFNnGaHDwGK+bczpNl+IuexVDLlxSnMhHeDG7F69xVhYBm6J0DE53XZcRzhBkTbz0jxbyIffGSH3F+xMXkzGsWCtkxKFFaJ0cDcjkipUK+W2xQ6BTrrfUltQPZIjIxEzF3JwAASSo1ygp4CxZ3iT84DjXYEnh62r3aIiEVSB4ablaCwqq287CnsHtgplrb0yZLesQcRfUWgPpfY9U8mn5QmwABvGf7TBfa5y91Z2+PKkDCe3mrlUouozOgH4G1q+VydvBFCUUJA5OdHZC5lOxvcTm+EcILE/H2oP4Y0YcT1DSON9zhNo28fRy7+u8CpOrz0PW2gtPGWDrxA8R5/nZmH9CqLGCZ6eYi8Z95r3NZdsv/T48SSedj9aLNa66UAY+6gJZWLPgMgSNUmdT0+sCv/dkttp5X7lGTkSiOz3Nd0tzxQI2J0uTKs8TBjuXhuUjVMXYZYpaHGd7X59ZlIPao5j75Q3YpDHr6+giLd8v7drhXYSHtl3gT6sOzOuI+ocWH7tbKZYFmHYvg4cwwNPrTXM6JZwsmKc5LjGapbzrtfMkC8NKqbq8wQOOzzUopjAeiGI9BUdZP2UOuEvcTkLPme15FnBmm3cfhfZ/wwxBPN7t0rRJ3jz7ZFAjuCp4/FEuPvO8MI+sn/7c/pJ//zHM/wgPC4+fssAjcPzAAACBHNvf6b2XMA1dSZmlhe2cK85mqyft2rLjf/JEp4nwiwYnmRDtCa10bNGhK+vEJtYGfI3yfEWW3aeGr5qMLMcJfPirLN0muTdcvGRR07PJqsEiZmUy/8MvMJ+UQlqbayHaiUM3CkDiuhYg1g9ubquolvttyV0Hjxjy4ywD3DTiQrz2/J+p9X0zmUCywWSfWlWSAMW/60Tdkm5UE7PKy+e07TRO7GyBnKDYmNJkZm+9oJbYPs07nLTsd5vd3wLBEWHDn5Tmo/QVBU7x579htXmUQQsfAaPZDJw5aoFhqIaukf7Moy4Br375r7LUz0J0cbnpPBi48GKv+sy3toMvHoDLikpgSyzgi3+EJ4pd0VG2utVC0jmxOgC5wxbYWBWCOrcnWzAxcwwGNc0FOJsUDO5wd5Qcuh7vf3xdLIz7+CqutAuotQpKBxu/y4GTqF4NY3QlkN9JTiw0yM9r7GevOI9Dq52s9R42kg6k3hAgLtaK72e7RXSUbC3jSOlMD4dSKG7fOyXOSD0oLV3fWfZJQGbSBF9BCtj7c59WVuA5k5LAfYz8FV6bTzwcT1jv6Koa4e2k46WfVAAe5dVqL7ww6Hj8tHShAWa8DqjdTogl38lUQc+A4ylv3SX3IB9s93c++seZFavKbYQq2I4Jbf04Cv264ZMU2epwIx8E4r4gl3xP0cAbj5wF8SbhdUZrqMUtLuCG6a6zKt45u519dHeFhFuYP1fCCOENJr+B3fYaRMNkvFKzMt3TecL7k/OKfr+RrAHXgLlcDofDWbj2xz6egXK5rs0lWl+fBOfyPqBwFCLDgm+l2/3/r7a0sJyNnkGC1qi9GXm1/EW+5sQbOfWVKB2KTvgfA+/K1K/EsFZzXRfUkF4vqxpYJPq8zP4xfCP7R/P+VmRbxNrZ6rSyWp0gVhlhKoqTppmQ1pQJ04kc+bNeupdFOGTAvZrASp0BiwarB55fg+shhAqWwHpJ2bJjrTsbbCV8ZDTXoqH+QyByZZfBlNr4oGpolx/0kt/YDfwDsMOoP7e/qiiLb8P/hpI6jHv3vXDIzf4mrICCDutOlnF/6tNXKcIrnqpzKkYKyo4OC6Yv0PelCHfTHBLTazl5iAFvD9OkipI2d39QDCSyCa1evzzdc2YP76variGXNFZt6ccGPqXUWiYHR8luGZN+F2rkFlCtPSQ4NKvhEB3m2RMJLGMb/x0+qzH1tAH6Y70oa8OqH/QApxgwtKnoCKquLh+5tSuooH94qeO7bDgb5q/0u9OV3f0NkvlO3tTNPuShscF6f0nDsPGkqU2Vtq+i6anO8ZIgPdndTugs+0tGGiexwRDIxwSMB9TgcSm4pk3jKCh+u1VWfBYwKqcEE4Oce/+qf2EukGGfGtE5+FplF4ceznSbgvPwVvUynOoLwFxPj8gRqBqT45beP5khHoii25I2INZRlSrIMbH4IUmtk3pPxRaeYI8AJGjTK9QQwLQXOo2ND0Q5QBq+Z/HjR+R6nxDe7YZNJbhuYI+egkutaTproyeGqdQFOPR4IKCJUtRILiD6r1BXc+wA6ta4mMn9oNuwjo1lGAS7wrK5CnNl5y7/FIjg1+qaaudKkak7/NAFuymcXMiCo+4EBSkzGVlxWWEHy88kDAzahd6MQABYNqOjIdElAwbr0Zf8JC4DmFwIMLE7PeefTH6uoToyaPgYaBBQfIrTnvgRUnPa8Z3eyn8ZifIuklpeQtQ7vi3TvHG0tTwtfJHQr4lJMGmtAaCoqYsag2YzIcrWovMjheuQRJ03Jyz27dTmxwa1GKR22sOnfubLwQPb1fRZNOId/NTYx3ZHZzof/ME9dq020If2db8w6L/q/52WCXH2NkiaxW5Sbn+My5VeT+CoX8F6FaObYnxnB3gVcb/8qHVwvwv+JwU9SvC4wHlY+nRXUZ5dvvDOqeo9LkM9fYwXNNJuxuxIl/LNX+h/RZ42gz56swqXVThBSC82G7+iI1grXslPXyDbBwogXMXyH86DoQ7DnK1w95niD/a/EY7uF78hVNxx/4/lfz6/LX1eXdZ4+s/sWFm6NfYxkFpPqEPMnS5H71sU+x51uqdNBm56Jyk3H55A2heJ7tr/0YZsDStnSTKyBMhzMz+bGHJbfBV5cQuiR/xSfrWAYvt0/JOABNqG2hd+UExkm+e89/hfkY8FWtqr8JmFnv41kqf+1hB2X+wPCtlX9hEUyRagNR5CH39QFw1v1YqH5255GoR8Nlc81X/xNBbNA6V+ikImGOjrF9ektSia0LRTh7EwEfi53mlMz4N81uQq4B/SiAhKoHYouyWX/lCNLc7HGf03tkxJ1+lfDFcBkorn4Z+5+Rgb/Ap47tZB2wI1YNkz4BrQgGBkcGJ4geq9UVlrjRwqqdjyeNhotT0ouhbZOnHHoCK0Ydxz4ryet30FwG4sNAiamq3+smaggQ7wA4+I+9AD9P2ZpnQiIW5RqDL8op/6XcSO2jQ24rlMMwGS36CSuotzmni7FbL9QLKcTlTVsB/RCSHKDbwA+ioY7cPzlK1h7Dt2GTS5kcMVB5pLr5Fe7PlsLDv5nZYUbtAiirPPiBPRHIzJ5LIlLmr0OoDUYI2484AaPZTv/tKmFbs0EhqVFF3CuTm65yqZXeE8n/guuUDgWbReSPSm5VWjXhKWLtEICkQ9lG7tQYXdCfFEFb8nk5EDcMG5QaPdrzZBtSn5Y0yeTzUK40FLt5dsYbhGYbezk4gE/DXFuBhGT3a8b5L2GZcZW4MBnItgO8quT0Y18EpOnFmoiyCeF2AWgIjsAvvt6paPhlmKRUk1YorDa79tMZVnmAOuHGMUq4UlY3dihIfxjbjP+fY6TV1F3EtWpejLvDLOqoAKR28THcXyS5Lz3KLhWrMZvkkfbYtLR0wcDySuDPyNS5qciaV9UcflLXZSYn9sWQ3b9M+59sQx5jJMPn4t1Xoay9t/ble6/AKImJXg8cMV4etGRgYhDrhPM4bvlUMFAurr/8S4PbZqnm32mHY7duS84/GVdcsZhHuDNYsV4Ft26VWp8DCBRBlqRtQ20b6pwbpUNFqRgS006ZxTYvwgIIk8p6qO67qZkEvZ5mJ4UJhmiEjicrmiqkxOaxRchkjHR+g9VTAlA3sKzp5MvzQhmizwWBEudnSfCQbI2ZwGvBwB7uTRZoMMp9Nr/I8f1uZj6O1lSlIYOktuzaCy2GOcKGvIxZIOYjJgSnKZbwa/PnHkn1sgb6WA58laUn4+z4MQPcq3aTU2V1Y8vu24gbnpg0NnGeiBpwzPJXCHm39ymE4F6CQ6kVGhXF4SMuDqhJNRMyM2PvFOr3Gzl2RN040hWrGh6A+uy6OgVJTQm0yt13g+TD2ZjUIzLgQSZDveQzC3mMNMG4A0zyhMpQ9pXjXYckQki07RP+tIxgMPNXpjhUpkO/QscYtgcIGqQH9JBgGq2zLj1jPOhauwlhNhKEiruFgO8yfZL89MSmeqETsCLalA8IQTK1XJWU83HQi0QEP2RdVijDGOKP6ipqCi+yKag6/aDL2P7hqfr5jksttNNSLpX2CHwWc/O6bdyNMWXDJRcl39dQJZvI8wb7LteKLnYwvXeomuACcaoiXXroTuX81ZTcqDMPALzLM6BL+PD5aCsFjemh536OZy7k8gAp3YXBHqhVix/TzVL5vT3jnO99/p+IwS8eT/hgpkv2iH2a1oRbTEdscmza/kJGTe7vPiBTCOo98hF0JB4EiDG0Eu+ATCdRcBKf8+t7uzBCWTVjff7VuJFAUkLYvqsYqFQRik4IUxXpgGXAf51wKmXVtxTEHduHrRAjpoLe4Xrd3OBS7GBMiwdGvfkOrScnM3rQXzUUguWN89v7sFXO/FYlenzrEks9cfrTuYt9DlJ1rmtOUp6F1tMZTz0ChWS/Gbasb/42a7l3YZVvHHG24ERK68IsXbAXCwHHY4pfH9DbWo6KczOSDQqGihF8XLzc8CiOr+HWHJQIiDNTAiFmEbW4OOrfy1CddLqrz7527ecx6+EnOgp25JKZ/jAYGAlrXBa6lb39o0eRjJ3O1Q7B11u9NmO12/nN2IN7F80Nmw7Mrx7/mo+JZ2QD8rhJWkxORhA15C8ONrvNM9wY6vmsp5ox7ZLUsR4i+UvhZfyseRkedwLs1ZW2XrnlWEu2WMuXqJ7bTBCud8L0EnaBFkmTLggJEe309eWBPrsghRCxamkNIk/HjO9KBeroQ1YAhrRJrPRlJ4U+gM4rrcloU9deUhfEJk36Tsmdy1jqjAyiY2s8LnYzu4IcnAPqK83G279RoKzWd/BqKQY3btsYQcqwUHdn1Rzx0t5EFRl4llJLXCyd8nr2vkWkQwP3cO6dCzVruexOSZSZ/9vRbiGiNWsiGxeVr8eMxOgs8qoY5/H/qe2Q8RhUF8OSiACyNEkJiD1AOrZdgDZAebXnXmaT/BYIVj6nxXd3Jv1KFKTixxOg/IoiYgaaFwOH7yegDN/bwMuKkHOQY9gb3kcFvyqNN8fvDF624f/II4VMtSf1yokODy4dNLDMFnhI6XRuIm0OZ2w10xJiqF5p090uz/spGMkt4J2hxRhmHGjYMCAGDHoOsvKRbvdG4Lf1XZ08hfvcrWrHcWRt+UTJnJS79T/MiM6fZtYCTCOsTtxX/NZc9huIXhfWPW2VHtDTf1M+SFbFu35UuKW/SQ3BaC6s6DKb5wsHIt5tv939PeJG8RefFYv+lJ6NWAcA4zAHN3/l7KlPg6dwyE/z3HKCir88a8/uYAOX0a6sjKRYb8l4IPLjF6ZdzZyJ6VckODvgpNlLvr2ILVnd7XMADVvqlA/DM/pZmfz7pvwRb1gEY+kggspOdKU/C6pD/Uy82YpknW3agg2YgMdidvNQAIFb/YC6o5RuBHTG1bL69qdBe6kIHKjdXKNuoC4QZVouG9fDqxMqFSjA4wLuK+mFZ548yZpJpCrGiSIRDExMHomAw37Tc2tO9cgwDoZOjg5KvwOgL9aWPEuChQYgIdfAPmTJAhcMOOK4hCgIhvxz5uEfDlGl4GXa5bOMIjM87ndBFJJ8tQllO9bHv4aqZGYywg+1LwDyPXtVE9ZiGcH0gWUlh2uNfbIzlJaCTayHu3dpRX+BwCpPy6lDEcJ4G9yl3eQaNbW/eq6pM22Ih0qXna0C0k04Mm715XKQoWe0aQPXKR9hn0kMo9ier49J8+PEr8KOwBJDCwQ7yB5m0XIM3lDY65x2KrWN37BzOmwBLhQwangk2fYFLJH+cJH+1qhcUiVWLWke8XkgSbGTk9NzDaOMl59JEjSRXPLoMM2YuFzVcWedvleA1QmjiKVkpXjvqvaZa7D99XxDBpANqtmd4cYWMaPX3MreIb+cizCAqsVadIGyRx9UYeLssVecIYTsuj3Usxi0KDi7LxsVtlLqDHuXfJbTfY1eW0vZ77rDvo61wJZk+16cqFkfhYtIrWLCYg+2FYAotd/pbGFfg/qcNZMyVoHRQzN6CApfoXnyvhXU0U7m5CZA32GjQK5PYatF5vxmdrH7FXkgJIB9VU6g8TcdaNWkcErpPmfwJQGXqtL7g69gBwk0slXq7CeEdmUskh/XJmInz68B0bUDd+8gEixNH2OasAmcle4F5R7p66c+SHGF5zgfLpRcrmhqAqWZma+jIlJ3kThy/SWsHPZkpx1iRy5z16azY698eavND8xlvgYvq1ymsJNlpMGXQsN4QbER8WpoJOr9qczWpuR4+4l9CkiVBEx8Nhh7Ro1v6uwha8IeIKpxx2WzoHgozAWOiaASG0AcGUp6PoajOpDcBFSb4OZqmTg3TxA/E+omzZyEgg/nKRIrV1q4M0oKQ15WAKhoZXrr50YkhRluhH4y66PzKrJ1YcwPhMIB84pHUQ8XQqPGptnEDBpGLwKBTrjQ0rQ7u54x2uCiKFo6j9untcyRhzWg+L+IZzvpHXQsUGZcyt78mQ3zn/ecGVMCgqzg8JqnK2di5JB81c+9T47HmkHfy8eM/YprR9K6KbVJsMK9n74CcwUXaImGUkpuozdDE1IZhAZNQtbM2v2U6C0YO/Xcipao2s7HAq8rgWdPR6lMeXIN+3qVlWnbpmht/aEocOWVrHnlNtuexttaBoZKVS0XhPkDAR3Sy7AGiRjKfOFDMgtA4NRsoLa309WwHYrCLHd6WxR0VtTSKYXAELmZJDJVxfylT9rPwxaXENHyI2PuFlrDEFw1o2MkebLGAp4yWR7zVBEBcSAsAwm81XUPvNtiLsJUlMnmBqeWq2OPTt3lctpLrpU3Z9e5vlLoidbIBvH1z39oAoqtjtpfI8FB98XI8UmoL7XPbhlftS+utDF5R9i9YdVicjudWApJ67R0g1g/Dt5qTU16kQY6rIk4eZUlgA39AqXhnNU2iCYbnPsQS64TcnwQGIpgoCnQcuOZ+knrOdvPReNsld7jDzIruTQbBHkRDJPibFaBdW3y1xiP0BmsPIyr0epHGjc9vc4ScuBwQFaFxOpcIZ6piHbpMx08gMq42bgqFY6lCqWc04RDE466ptwoYnYS6WiR01KYehscgCRynLz2ze5SKwf02Slc7GCYmerbTHxQupZOZx78qxl514khQyWmiBmzKAqCVi2jFMwD0TiaIv74qGvqVoOugf5CFFZNUBBnPYsjq6KxTL5GtTsfdEtQTYk2FRdXr/OPl9RAbdugfVAHB7X/wr/lipA3ytRS3rdnoMYpK++WZyHSzipvAnTj/Ld7LywutDu2uyTCFfbroqOwkf/IbMFblVKcQV29X0V0ZCG0rvyePdtXDp2MpHosA6JidOxv7MRIysjxvJAAG7oSrwFbA16pQkX55LuDgM+xaYkpmT2nNeRzfV7M0YrEKDMnqwadeBnEIKyQT15XMa46tv8ICGiMTdVOv5yJORLoVqc5uu/luIzfHZ9Eo9H1eKuGKdpaF5bN0/KTn6p+zumHYkrsr4sdl/3kJlP+nDIEJc+0tya5ambx9UlK+orYzvbbQBLDR0hO+DKxu1Tlj9BDUrIrl+fDDktwt182+if2HPMI7g5YzScyFtoxleLLLZDQgC2PPrEZN/6h45baXTJVyZeFel6i0SBfUrYz5o8YnPWExSiYhYKFMjKfefJ6nH02UHZjqAW5x3ADQ+kHDRN7W7j6Od9RYBc3g+hP6xW4shWB932EC4q9bn3KRPe+WnOR+XjMcb5dDtTPnj4InPsePxKqRWCBB3tSl2eBp+2awOAAA=";
+(async () => {
+  'use strict';
+  const $ = (i) => document.querySelector(i), W = window.Telegram && window.Telegram.WebApp, inside = !!(W && W.initData), clean = PRIVATE.clean;
+  const el = (tag, cls, text) => { const x = document.createElement(tag); if (cls) x.className = cls; if (text != null) x.textContent = text; return x; };
+  const won = (v) => Math.round(v).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',') + '원';
+  const big = (s) => (typeof s === 'string' && /^-?[0-9a-z]{1,11}$/.test(s) ? parseInt(s, 36) : null);
+
+  /* 밝은 모드가 기본, 텔레그램이 어두우면 따라감 */
+  const dark = () => (inside ? W.colorScheme === 'dark' : matchMedia('(prefers-color-scheme:dark)').matches);
+  const mounted = [];
+  const look = () => { document.documentElement.style.colorScheme = dark() ? 'dark' : 'light'; mounted.forEach((m) => m.T.fire('themeChanged')); };
+  look();
+  if (inside) {
+    W.ready(); W.expand();
+    if (W.isVersionAtLeast('7.7')) W.disableVerticalSwipes();
+    W.onEvent('themeChanged', look);
+  } else matchMedia('(prefers-color-scheme:dark)').addEventListener('change', look);
+
+  /* 화면 원본(SCREENS)을 한 칸에 올림. 모양과 이름이 서로 섞이지 않게 그림자 칸(shadow)에 넣고, 봇에게 하던 부탁은 answer가 대신 답함 */
+  const mount = (box, name, pub, answer, more = {}) => {
+    const ev = {}, root = box.attachShadow({ mode: 'open' });
+    const T = Object.assign({
+      publicData: pub, chatData: '', get colorScheme() { return dark() ? 'dark' : 'light'; }, x: (e) => e.clientX - box.getBoundingClientRect().left,
+      HapticFeedback: inside && W.isVersionAtLeast('6.1') ? W.HapticFeedback : undefined,
+      onEvent(n, f) { (ev[n] = ev[n] || []).push(f); }, fire(n) { (ev[n] || []).forEach((f) => f()); },
+      set(t) { T.publicData = t; T.fire('publicDataChanged'); T.fire('chatDataChanged'); },
+      request: async (q) => ({ result: await answer(q, T) }),
+    }, more);
+    root.innerHTML = SCREENS[name].html;
+    root.addEventListener('click', (e) => {
+      const g = e.target.closest('[data-g]'), a = e.target.closest('a');
+      if (g) T.G(g.dataset.g);
+      if (a) { e.preventDefault(); if (/^https:\/\/youtu\.be\/[\w-]{6,20}$/.test(a.href)) inside ? W.openLink(a.href) : open(a.href, '_blank', 'noopener,noreferrer'); }
+    });
+    for (const n of ['pointerdown', 'pointermove', 'pointerleave']) root.addEventListener(n, (e) => { if (e.target.closest && e.target.closest('[data-p]')) T.G(e); }, true);
+    const m = { T, root };
+    mounted.push(m);
+    SCREENS[name].run(T, root);
+    return m;
+  };
+
+  /* 공개 자료(시세 · 유튜브 요약). 실패하면 null */
+  const BASE = '/my-website/data/ungjup/', seen = {};
+  const pull = (n) => (seen[n] = seen[n] || fetch(BASE + n + '.json', { credentials: 'omit' }).then((r) => (r.ok ? r.json() : null)).catch(() => null));
+  const old = (day) => { const n = Math.floor((Date.now() - Date.parse(day + 'T00:00:00Z')) / 864e5); return n > 5 ? `공개 시세가 ${+day.slice(5, 7)}월 ${+day.slice(8, 10)}일에 멈춰 있어요. 지금 값이 아니에요.` : ''; };
+  const warn = (id, t) => { const w = $(`#${id} .warn`); w.textContent = t; w.hidden = !t; };
+
+  /* ── 차트 ── */
+  const PUB = [['ndx', '나스닥'], ['spy', 'S&P500'], ['gld', '금'], ['ks200', '코스피'], ['btc', '비트코인']];
+  const chartMine = (t) => { mount($('#chart .s'), 'chart', t, () => null); };
+  const chartPub = async () => {
+    const all = (await Promise.all(PUB.map(async ([k, n]) => [k, n, await pull(k)]))).filter((x) => x[2] && x[2].rows && x[2].rows.c && x[2].rows.c.length > 60);
+    if (!all.length) return warn('chart', '공개 시세를 읽지 못했어요. 잠시 뒤 다시 열어 주세요.');
+    const cards = all.map(([k, n, j]) => [k, n, Math.min(1000, j.rows.lv[j.rows.lv.length - 1] || 0)]);
+    const text = (k) => { const [, , j] = all.find((x) => x[0] === k), u = j.meta.unit; return PACK.chart(j.rows, k, clean(j.meta.name), u === '₩', u === '$' ? '$' : '', cards); };
+    warn('chart', old(all.map((x) => x[2].rows.d[x[2].rows.d.length - 1]).sort()[0]));
+    mount($('#chart .s'), 'chart', text(cards[0][0]), (q, T) => { T.set(text(q.split('|')[1])); return true; });
+  };
+
+  /* ── 인사이트 ── */
+  const news = async () => {
+    const [y, x] = await Promise.all([pull('youtube_live'), pull('index')]);
+    const ch = ((y && y.channels) || []).map((c) => ({ ...c, items: (c.items || []).filter((v) => /^[\w-]{6,20}$/.test(v.id) && /^\d{4}-\d\d-\d\d$/.test(v.date)).slice(0, 4) })).filter((c) => c.items.length).slice(0, 6);
+    const as = ((x && x.assets) || []).filter((a) => a.last && a.last.lv && a.stats && (a.stats.by_level || []).length === 4).slice(0, 6);
+    if (!ch.length || !as.length) return warn('news', '공개 자료를 읽지 못했어요. 잠시 뒤 다시 열어 주세요.');
+    warn('news', old(as.map((a) => a.last.date).sort()[0]).replace('공개 시세가', '줍줍 위치 자료가'));
+    const video = (c, i) => PACK.video(ch[c].items[i], clean);
+    mount($('#news .s'), 'insights', PACK.news(ch, as, clean), (q) => { const [k, c, i] = q.split('|'); return k === 'n' && ch[+c] && ch[+c].items[+i] ? video(+c, +i) : null; }, { two: 1 });
+  };
+
+  /* ── 자산 ── */
+  const color = (v) => (v > 0 ? 'up' : v < 0 ? 'dn' : ''), arrow = (v) => (v > 0 ? '▲' : v < 0 ? '▼' : '');
+  const mine = (head, packs, more) => {
+    let hold, shown = 0;
+    const ACC = head.ac.map(([label, total, cash, cost, pnl, note, k, fx]) => ({ label, fx, total: big(total), cash: big(cash), cost: big(cost), pnl: big(pnl), note, pack: k >= 0 ? packs[k] : null, more: more[k] || {} }));
+    const pk = (head.pk || []).map(([n, v, r, y]) => ({ n, v: big(v), r, y }));
+    if (pk.length) ACC.push({ label: '파킹통장', total: pk.reduce((s, x) => s + x.v, 0), cash: null, cost: null, pnl: null, note: '', park: pk });
+    let now = 0;
+    const read = (t, i) => { const e = t.charCodeAt(i) - 35; return e - (e > 57); }, one = (n) => String.fromCharCode(n + 35 + (n > 56));
+    const detail = (sym) => {
+      const [h, body] = ACC[now].pack.split('\n'), H = JSON.parse(h), days = H[1], syms = H.slice(3).flatMap((g) => g[2].split(';').map((x) => x.split(':').pop())), c = ACC[now].more[sym];
+      const at = syms.indexOf(sym) * (4 + days) + 4, line = Array.from({ length: days }, (_, i) => read(body, at + i) * 90).map((v) => one((v / 91) | 0) + one(v % 91)).join('');
+      return JSON.stringify([Array.from({ length: 6 }, (_, i) => (c && c[i]) || '–'), -1, c ? '' : '자세한 숫자는 봇의 종목 화면에서 볼 수 있어요']) + '\n' + line;
+    };
+    const count = (b, v) => { const from = shown, t = performance.now(), me = (b.me = {}); shown = v;
+      const run = (n) => { if (b.me !== me) return; const e = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : Math.min(1, (n - t) / 600); b.textContent = won(v - (v - from) * (1 - e) ** 3); if (e < 1) requestAnimationFrame(run); }; requestAnimationFrame(run); };
+    const pick = (i) => {
+      now = i;
+      const a = ACC[i], s = $('#sum'), b = el('b'), row = el('div');
+      [...$('#acc').children].forEach((x, k) => { x.className = k === i ? 'o' : ''; x.setAttribute('aria-pressed', k === i); });
+      $('#acc').children[i].scrollIntoView({ block: 'nearest', inline: 'center' });
+      s.replaceChildren(el('small', '', `${a.label} 전체 · ${a.note || head.at}`), b, row);
+      if (a.total == null) b.textContent = '못 읽었어요'; else count(b, a.total);
+      if (a.pnl != null) { const x = el('i'); x.append('손익 ', el('span', color(a.pnl), arrow(a.pnl) + won(Math.abs(a.pnl)) + (a.cost ? ` ${(Math.abs(a.pnl) / a.cost * 100).toFixed(2)}%` : ''))); row.append(x); }
+      if (a.cost && a.fx !== '') { const x = el('i'); x.append('환율 포함 ', a.fx == null ? '확인 불가' : el('span', color(a.fx), arrow(a.fx) + Math.abs(a.fx).toFixed(2) + '%')); row.append(x); }
+      if (a.cost) row.append(el('i', '', '투입 ' + won(a.cost)));
+      if (a.cash != null) row.append(el('i', '', '예수금 ' + won(a.cash)));
+      const P = $('#park');
+      P.hidden = !a.park; $('#hold').hidden = !a.pack;
+      if (a.park) P.replaceChildren(...a.park.map((x) => { const d = el('div'), r = el('span', '', won(x.v)); r.append(el('small', '', `연 ${x.r}% · ` + (x.y == null ? '수익률 확인 불가' : `수익률 ${x.y.toFixed(3)}%`))); d.append(el('b', '', x.n), r); return d; }));
+      if (a.pack) { if (hold) { hold.T.G('x'); hold.T.publicData = a.pack; hold.T.G('t0'); hold.T.fire('chatDataChanged'); } else hold = mount($('#hold'), 'holdings', a.pack, (q) => (q[0] === 'h' ? detail(q.slice(2)) : '')); }
+    };
+    $('#acc').replaceChildren(...ACC.map((a, i) => { const x = el('button', '', a.label); x.type = 'button'; x.addEventListener('click', () => pick(i)); return x; }));
+    pick(0);
+  };
+
+  /* ── 아래 줄 고르기와 이지윤 ── */
+  const open_ = {}, tabs = [];
+  const tab = (i) => {
+    const [id, , start] = tabs[i];
+    tabs.forEach(([k], j) => { $('#' + k).hidden = j !== i; $('#tab').children[j + 1].setAttribute('aria-pressed', j === i); });
+    $('#tab s').style.transform = `translateX(${i * 100}%)`;
+    if (!open_[id]) { open_[id] = 1; Promise.resolve().then(start).catch(() => warn(id, '화면을 그리지 못했어요. 텔레그램에서 버튼을 다시 눌러 주세요.')); }
+  };
+  const jiyun = (say) => {
+    if (!Array.isArray(say) || typeof say[1] !== 'string' || !say[1]) return;
+    const a = new Jiyun.Avatar($('#face'), { photo: JIYUN_PHOTO }), go = () => { $('#say').textContent = say[1]; a.play({ action: say[0], line: say[1] }); };
+    $('#who').hidden = false; $('#who').addEventListener('click', go); go();
+  };
+  const stop = () => { $('#empty').hidden = false; };
+  try {
+    const text = await PRIVATE.text;
+    if (!text) return stop();
+    const L = text.split('\n'), head = clean(JSON.parse(L[0]));
+    if (head.v !== 1) return stop();
+    if (head.c) { if (L.length !== 4) return stop(); tabs.push(['chart', '차트', () => chartMine([JSON.stringify(clean(JSON.parse(L[1]))), L[2], JSON.stringify(clean(JSON.parse(L[3])))].join('\n'))]); }
+    else {
+      const packs = [], n = (L.length - 2) / 3;
+      if (!Number.isInteger(n) || !Array.isArray(head.ac) || !head.ac.length) return stop();
+      for (let i = 0; i < n; i++) {
+        const [h, body, money] = L.slice(1 + i * 3, 4 + i * 3), H = clean(JSON.parse(h)), syms = H.slice(3).flatMap((g) => g[2].split(';'));
+        if (!(H[1] > 1 && H[1] <= 60) || body.length !== syms.length * (4 + H[1]) || money.length !== syms.length * 10) return stop();
+        packs.push([JSON.stringify(H), body, money].join('\n'));
+      }
+      const more = clean(JSON.parse(L[L.length - 1]));
+      tabs.push(['mine', '자산', () => mine(head, packs, more)], ['chart', '차트', chartPub], ['news', '인사이트', news]);
+    }
+    jiyun(head.say);
+    const s = el('s'); s.style.width = `calc((100% - 6px)/${tabs.length})`;
+    $('#tab').append(s, ...tabs.map(([, t], i) => { const b = el('button', '', t); b.type = 'button'; b.addEventListener('click', () => tab(i)); return b; }));
+    $('#tab').hidden = tabs.length < 2;
+    tab(0);
+  } catch { stop(); }
+})();
+</script>
+</body>
+</html>
