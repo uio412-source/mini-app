@@ -25,7 +25,7 @@ CAPTION = [
 ]
 WORDS = [
     (r"S&P\s*500", "에스앤피 오백"), (r"S&P", "에스앤피"), (r"WePoll", ""), (r"R&D", "알앤디"), (r"M&A", "엠앤에이"),
-    (r"\bTIGER\b", "타이거"), (r"\bKODEX\b", "코덱스"), (r"\bACE\b", "에이스"), (r"\bSOL\b", "쏠"), (r"\bT-?Bill\b", "티빌"), (r"\bSCHD", "슈드"),
+    (r"\bNAVER\b", "네이버"), (r"P&G", "피앤지"), (r"\bBRK\.B\b", "버크셔 비"), (r"\bTIGER\b", "타이거"), (r"\bKODEX\b", "코덱스"), (r"\bACE\b", "에이스"), (r"\bSOL\b", "쏠"), (r"\bT-?Bill\b", "티빌"), (r"\bSCHD", "슈드"),
     (r"\bBTC(?:USDT)?", "비트코인"), (r"\bETH\b", "이더리움"), (r"\bUSDT\b", "테더"), (r"\bNVDA\b", "엔비디아"), (r"\bAAPL\b", "애플"), (r"\bMSFT\b", "마이크로소프트"),
     (r"\bGOOGL?\b", "구글"), (r"\bAMZN\b", "아마존"), (r"\bMETA\b", "메타"), (r"\bTSLA\b", "테슬라"), (r"\bAVGO\b", "브로드컴"),
     (r"\bBofA\b", "뱅크오브아메리카"), (r"\bvs\.?(?![a-z])", "대"), (r"\bft\.", ""),
