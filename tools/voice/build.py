@@ -1,6 +1,6 @@
 """미니앱이 읽어 줄 소리 만들기. GitHub Actions(.github/workflows/voice.yml)에서 실행
 
-  python build.py --out OUT [--old OLD]     # 공개 자료(영상 요약·차트·줍줍 위치) → OUT/d/*.mp3 · OUT/index.json
+  python build.py --out OUT [--old OLD]     # 공개 자료(영상 요약·차트) → OUT/d/*.mp3 · OUT/index.json
   python build.py --bank DIR [--names JSON] # 자산 화면용 토막 소리 → DIR/*.mp3 · DIR/bank.json (목록이 바뀔 때만)
 
 - 목소리: Supertonic 3(공개 모델, OpenRAIL-M)의 여성 앵커 목소리 F3. API 키 없음, 서버 없음.
@@ -15,7 +15,6 @@ import speech
 
 BASE = "https://uio412-source.github.io/my-website/data/ungjup/"
 VOICE, SPEED, STEPS = "F3", 1.1, 10
-CHARTS = ["qqq", "spy", "gld", "ks200", "btc"]      # easystock.html의 PUB과 같은 종목
 _tts = None
 
 
@@ -63,16 +62,13 @@ def scripts():
     """{화면 열쇠: 읽을 글}. 열쇠에 날짜·LV가 들어 있어 화면과 자료가 다르면 옛 소리를 틀지 않음"""
     out = {}
     for c in pull("youtube_live").get("channels", []):
-        for v in c.get("items", [])[:4]:
+        for v in c.get("items", [])[:1]:      # 소식 화면은 채널마다 새 영상 하나
             out["v|" + v["id"]] = speech.video(c["name"], v)
-    for a in pull("index").get("assets", [])[:6]:
-        if a.get("last", {}).get("lv") and len(a.get("stats", {}).get("by_level", [])) == 4:
-            lv = min(1000, a["last"]["lv"])
-            out[f"l|{a['name']}|{lv}"] = speech.level(a["name"], lv, a["stats"]["by_level"])
-    for k in CHARTS:
-        j = pull(k)
+    for a in pull("index").get("assets", [])[:8]:
+        j = pull(a["id"])
         if len(j["rows"]["c"]) > 60:
-            out[f"c|{j['meta']['name']}|{j['rows']['d'][-1][2:].replace('-', '.')}"] = speech.chart(j["meta"]["name"], j["rows"], j["meta"]["unit"])
+            by = (j.get("stats") or a.get("stats") or {}).get("by_level") or []
+            out[f"c|{a['name']}|{j['rows']['d'][-1]}"] = speech.chart(a["name"], j["rows"], j["meta"]["unit"], by)
     return out
 
 
