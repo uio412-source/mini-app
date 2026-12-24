@@ -9,7 +9,7 @@ def hear(x): return ' '.join(s.text.strip() for s in m.transcribe(x,language='ko
 h=lambda t: re.sub(r'[^가-힣]','',speech.say(t))
 sim=lambda a,b: difflib.SequenceMatcher(None,h(a),h(b),autojunk=False).ratio()
 I=json.loads((V/'index.json').read_text())['clips']; tot=[]
-for k,(f,sec,text) in list(I.items())[:2]:
+for k,(f,sec,text) in list(I.items())[:20]:
     t=hear(pcm(V/'d'/f)); s=sim(text,t); tot.append(s); print(f'D {s:.2f} {sec}s {k}\n   글: {text[:150]}\n   들림: {t[:170]}')
 print('하루치 평균',sum(tot)/len(tot),'최저',min(tot))
 B=json.loads((V/'b/bank.json').read_text())
@@ -19,7 +19,7 @@ def join(parts):
     o=[]
     for p in parts:
         if p not in B: print('   없음',p); continue
-        o+= [cut(pcm(V/'b'/B[p][0])), np.zeros(int(16000*(.28 if re.search(r'요$|, $',p) else .12 if p[0]=='@' else .015)))]
+        o+= [cut(pcm(V/'b'/B[p][0])), np.zeros(int(16000*(.3 if re.search(r'[요다]$|, $',p) else .12 if p[0]=='@' else .015)))]
     return np.concatenate(o).astype(np.float32)
 for parts in json.load(open('cases.json')):
     t=hear(join(parts)); want=' '.join(p.replace('@','') for p in parts); print(f'B {sim(want,t):.2f} 글: {want}\n   들림: {t}')
