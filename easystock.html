@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'sha256-lEcMbOnOs/QJSZjgj8KAF+5/4WtAkknyIBYpzY50ih0=' 'sha256-n+d7WoWBOjymr+vIsseQpqFpMkXanjgwDbvdJko6Xo8=' https://telegram.org;style-src 'unsafe-inline';connect-src 'self' https://raw.githubusercontent.com;img-src 'self' data:;base-uri 'none';form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'sha256-lEcMbOnOs/QJSZjgj8KAF+5/4WtAkknyIBYpzY50ih0=' 'sha256-fbWmKkcydCrGXVzmkULhViMQdtXze/iMx/Z23Ij+EXs=' https://telegram.org;style-src 'unsafe-inline';connect-src 'self' https://raw.githubusercontent.com;img-src 'self' data:;base-uri 'none';form-action 'none'">
 <title>이지스탁</title>
 <style>/* 색과 모양은 Mr. Stocks(style.css)의 값을 그대로 씀. 밝은 모드가 기본, 어두움은 html.dark */
 :root{color-scheme:light;--bg:#eef2f8;--card:rgba(255,255,255,.92);--solid:#fff;--sub:#f4f6fa;--line:rgba(16,24,40,.10);--ink:#1c2330;--mut:#4b5565;--pri:#2456e8;--pri1:rgba(36,86,232,.11);--on:#fff;--dark:#1c2330;--ondark:#fff;
@@ -484,7 +484,7 @@ const VOICE = (() => {
   };
   /* parts: 토막 이름. 배열이면 앞에서부터 있는 것 하나(종목 이름 → 기호 → '고른 종목') */
   const speak = async (key, parts) => {
-    stop(); const me = run; say(true);
+    stop(); const me = run;
     try {
       ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
       const made = /^[vc]\|/.test(key) ? await once('daily', () => file(RAW + 'index.json', 'json')).then((j) => j.clips[key], () => null) : null;
@@ -495,7 +495,7 @@ const VOICE = (() => {
         urls = P.map((p) => 'voice/' + B[p][0]); line = P.map((p) => p.replace('@', '')).join(' '); rest = P.map((p) => (/[요다]$|, $/.test(p) ? .3 : p[0] === '@' ? .12 : .015));
       }
       const clips = await Promise.all(urls.map((u) => load(u, !made))); if (me !== run) return; if (!clips.length) return say(false);
-      await awake(); if (me !== run) return; held = false; paint();
+      await awake(); if (me !== run) return; held = false; paint(); say(true);
       let t = ctx.currentTime + .06; const t0 = t;
       clips.forEach((c, i) => { const x = ctx.createBufferSource(); x.buffer = c.b; x.connect(ctx.destination); x.start(t, c.from, c.long); live.push(x); t += c.long + (rest[i] || 0); });
       live[live.length - 1].onended = () => { if (me === run) { live = []; say(false); } };
