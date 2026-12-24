@@ -7,6 +7,16 @@
 - 데이터는 운영 사이트 `https://mr-series.pages.dev/` 에서 읽고, 실패하면 GitHub Pages 본으로 넘어감.
 - Telegram WebApp SDK 로 테마·헤더색을 맞추고, 일반 브라우저에서는 미리보기로 동작.
 
+## 이지스탁(`easystock.html`)의 목소리
+
+화면을 옮기면 지금 보이는 것을 요약해 읽는다. 오른쪽 위 스피커로 끄고 켜며(휴대폰에 기억), 얼굴을 누르면 다시 읽는다.
+
+- **영상 요약·차트·줍줍 위치**: `.github/workflows/voice.yml`이 매시간 공개 자료를 보고 바뀐 것만 새로 만들어 `voice` 브랜치에 올린다(늘 커밋 하나). 대본 규칙은 `tools/voice/speech.py`.
+- **내 자산**: 잔고는 밖으로 보내지 않는다. `voice/`의 숫자·이름 토막을 휴대폰 안에서 이어 붙인다. 종목 이름은 `tools/voice/names.json`에 추가하고, `voice` 브랜치의 `b/`가 새로 만들어지면 `voice/`로 옮긴다.
+- 목소리: Supertonic 3 F3(공개 모델, OpenRAIL-M, API 키 없음). 바꾸려면 `tools/voice/build.py`의 `VOICE`.
+- `easystock.html`의 스크립트를 고치면 맨 위 `Content-Security-Policy`의 `sha256-…`도 새로 계산해 넣어야 화면이 열린다.
+- 시험: `cd tools/voice && python3 -m unittest -v`
+
 ## 수정
 
 `index.html` 를 고쳐 main 에 푸시하면 GitHub Pages 가 자동 배포한다.

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'sha256-KUbq7SjqeIev18qzXJ3sjOmskQE6QxoWeLX2sP9c+Zc=' 'sha256-JKmua6FOttywkkHZ8xNQyHnmFXbkWKTU0mB7iP5WJKk=' https://telegram.org;style-src 'unsafe-inline';connect-src 'self';img-src 'self' data:;base-uri 'none';form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'sha256-KUbq7SjqeIev18qzXJ3sjOmskQE6QxoWeLX2sP9c+Zc=' 'sha256-bt5moUimXApUU4HWaHTRnFFyJOD+oB3koIZ7ZwuKKP0=' https://telegram.org;style-src 'unsafe-inline';connect-src 'self' https://raw.githubusercontent.com;img-src 'self' data:;base-uri 'none';form-action 'none'">
 <title>이지스탁</title>
 <style>
 :root{color-scheme:light;--g:light-dark(rgba(255,255,255,.66),rgba(255,255,255,.08));--h:light-dark(#4b5565,#a8b3c4);--b:light-dark(#fff,#33405a);--i:light-dark(#1c2330,#edf1f7);--u:light-dark(#c81e1e,#ff7b7b);--d:light-dark(#2563eb,#7ea8ff);--a:light-dark(#6250d6,#9085e9)}
@@ -21,6 +21,15 @@ small{display:block;color:var(--h);font:400 12px/17px system-ui,sans-serif}
 #who{display:flex;align-items:center;gap:10px;width:calc(100% - 24px);margin:0 12px 10px;padding:8px 14px 8px 8px;border-radius:18px;background:var(--g);text-align:left}
 #face{flex:none;width:96px;height:96px}
 #say{flex:1;min-width:0;font-size:14px;line-height:21px;font-weight:600;word-break:keep-all;overflow-wrap:anywhere}
+#top{position:relative}
+#vo{position:absolute;right:16px;top:4px;display:flex;align-items:center;gap:6px;min-width:44px;padding:0 10px;border-radius:15px;color:var(--h);font-size:12px}
+#who[hidden]+#vo{position:static;margin:0 12px 6px auto}
+#vo svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#vo.on,#vo.wait{color:var(--a)}
+#vo span,#vo .w,#vo.on .x,#vo.wait .x{display:none}
+#vo.on .w,#vo.wait .w,#vo.wait span{display:inline}
+#vo.wait{background:var(--b);box-shadow:0 2px 8px rgba(30,50,100,.16)}
+#who{padding-right:52px}
 .p{position:relative;display:flex;margin:0 12px 10px;padding:3px;border-radius:18px;background:var(--g)}
 .p button{position:relative;flex:1;min-width:0;padding:0}
 .p s{position:absolute;left:3px;top:3px;bottom:3px;border-radius:15px;background:var(--b);box-shadow:0 2px 8px rgba(30,50,100,.16);transition:transform .4s cubic-bezier(.3,1.25,.5,1)}
@@ -65,7 +74,7 @@ const PRIVATE = (() => {
 </head>
 <body>
 <main>
-<button id="who" hidden type="button" aria-label="이지윤의 말 다시 보기"><span id="face"></span><span id="say" aria-live="polite"></span></button>
+<div id="top"><button id="who" hidden type="button" aria-label="이지윤의 말 다시 듣기"><span id="face"></span><span id="say" aria-live="polite"></span></button><button id="vo" type="button"><span>눌러서 듣기</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="w" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/><path class="x" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button></div>
 <nav class="p" id="tab" hidden></nav>
 <section id="mine" hidden><div id="acc"></div><div id="sum"></div><div id="hold"></div><div class="list" id="park" hidden></div></section>
 <section id="chart" hidden><p class="warn" hidden></p><div class="s"></div></section>
@@ -544,6 +553,132 @@ const JIYUN_PHOTO="data:image/webp;base64,UklGRphbAABXRUJQVlA4WAoAAAAQAAAAfwEA3w
     W.onEvent('themeChanged', look);
   } else matchMedia('(prefers-color-scheme:dark)').addEventListener('change', look);
 
+  /* ── 목소리 ── 화면을 옮길 때마다 지금 보이는 것을 요약해 읽음.
+   * 공개 화면(영상 요약 · 차트 · 줍줍 위치): tools/voice가 매시간 만들어 voice 브랜치에 올린 소리. 열쇠에 날짜 · LV가 들어 있어 화면과 다른 옛 소리는 틀지 않음.
+   * 내 자산: 숫자를 밖으로 보내지 않음. 이 폴더의 voice/ 토막 소리('육백' '이십삼만' …)를 휴대폰 안에서 이어 붙임. 토막 이름은 tools/voice/speech.py의 bank()와 같아야 함
+   * (안드로이드 텔레그램 화면에는 speechSynthesis가 없어서 소리 파일을 씀) */
+  const VOICE = (() => {
+    const RAW = 'https://raw.githubusercontent.com/uio412-source/mini-app/voice/', D = '영일이삼사오육칠팔구', LEVEL = ['평온한 자리예요', '조정 자리예요', '깊은 조정 자리예요', '줍줍권이에요'];
+    let on = true, ctx = null, run = 0, live = [], last = '', past = null, account = null, hello = null, avatar = null;
+    try { on = localStorage.getItem('easystock.voice') !== 'off'; } catch { /* 저장이 막힌 곳에서는 켜진 채로 */ }
+    const button = $('#vo'), kept = {}, once = (k, f) => (kept[k] = kept[k] || f().catch((e) => { delete kept[k]; throw e; }));
+    const file = (u, as) => fetch(u, { credentials: 'omit' }).then((r) => { if (!r.ok) throw new Error(u + ' ' + r.status); return r[as](); });
+    const bank = () => once('bank', () => file('voice/bank.json', 'json')), daily = () => once('daily', () => file(RAW + 'index.json', 'json'));
+    const paintButton = (wait) => { button.className = wait ? 'wait' : on ? 'on' : ''; button.setAttribute('aria-pressed', on); button.setAttribute('aria-label', wait ? '눌러서 듣기' : on ? '목소리 켜짐' : '목소리 꺼짐'); };
+
+    /* 숫자 → 토막 */
+    const word = (d) => (d === 1 ? '' : D[d]), tens = (n) => (n > 9 ? word(Math.floor(n / 10)) + '십' : '') + (n % 10 ? D[n % 10] : '');
+    const four = (g, s) => { const t = Math.floor(g / 1000), h = Math.floor(g / 100) % 10, r = g % 100, p = [t && word(t) + '천', h && word(h) + '백', r && tens(r)].filter(Boolean); p.push(p.pop() + s); return p; };
+    const money = (v) => {      // 10만 원부터는 천 원 단위로 반올림해 짧게
+      v = Math.abs(v); v = v >= 1e5 ? Math.round(v / 1000) * 1000 : Math.round(v);
+      if (!v) return ['영'];
+      return [[1e8, '억'], [1e4, '만'], [1, '']].flatMap(([u, s]) => { const g = Math.floor(v / u) % 1e4; return !g ? [] : g === 1 && s === '만' && v < 1e8 ? ['만'] : four(g, s); });
+    };
+    const percent = (x, tail) => { const r = Math.round(Math.abs(x) * 10) / 10, i = Math.floor(r); return i < 100 ? [(i ? tens(i) : '영') + ' 점', D[Math.round((r - i) * 10)] + ' 퍼센트' + tail] : [...four(Math.round(r), ''), '퍼센트예요']; };
+    const rate = (x) => ['수익률', x < 0 ? '마이너스' : '플러스', ...percent(x, '예요')];
+    const level = (n) => (n > 0 ? ['줍줍레벨', ...(n > 999 ? ['천'] : four(n, '')), LEVEL[(n > 399) + (n > 699) + (n > 899)]] : []);
+    const signed = (t) => { const m = /([▲▼])([\d.,]+)%/.exec(t || ''); return m ? (m[1] === '▼' ? -1 : 1) * +m[2].replace(/,/g, '') : null; };
+    const digits = (t) => +String(t || '').replace(/[^\d]/g, '');
+
+    /* 지금 보이는 화면. 아직 그리는 중이면 null */
+    const scene = (g) => {
+      const root = (i) => { const x = $(i); return x && x.shadowRoot; }, text = (r, s) => { const x = r && r.querySelector(s); return x ? x.textContent.trim() : ''; };
+      if (!$('#news').hidden) {
+        const r = root('#news .s'), a = r && r.querySelector('.r a');
+        if (a) { const m = /youtu\.be\/([\w-]{6,20})$/.exec(a.getAttribute('href') || ''); return m && { key: 'v|' + m[1], show: text(r, '#v h3'), parts: ['이 요약은 아직 목소리를 만들고 있어요'] }; }
+        const m = /^(.+) 줍줍LV (\d+)$/.exec(text(r, '#h small'));
+        return m && { key: `l|${m[1]}|${m[2]}`, show: `${m[1]} 줍줍LV ${m[2]}. ${text(r, '#y')}`, parts: ['@' + m[1], ...level(+m[2])] };
+      }
+      if (!$('#chart').hidden) {
+        const r = root('#chart .s'), m = /^(.+) · (\d\d\.\d\d\.\d\d)$/.exec(text(r, '#cp small')), x = signed(text(r, '#cp > span'));
+        return m && { key: `c|${m[1]}|${m[2]}`, show: `${m[1]} ${text(r, '#cp b')} ${text(r, '#cp > span')} · 줍줍LV ${text(r, '#cl span')}`,
+          parts: ['@' + m[1], ...(x == null ? [] : ['전날보다', ...percent(x, ''), x < 0 ? '내렸어요' : '올랐어요']), ...level(digits(text(r, '#cl span')))] };
+      }
+      const r = root('#hold');
+      if (g[0] === 'd' || g[0] === 't') {
+        const at = g[0] === 'd' ? '#d .n' : '#p', box = r && r.querySelector(at), n = g[0] === 'd' && r.querySelector('#d .e div'), name = n ? n.firstChild.textContent : text(r, '#p small').split(' · ')[0];
+        if (!box) return null;
+        const v = text(r, at + ' > b'), x = signed(text(r, at + ' > span')), lv = g[0] === 'd' ? digits((/LV (\d+)/.exec(text(r, '#d .b')) || [])[1]) : 0;
+        return { key: 'h|' + g + name + v, show: `${name} ${v}` + (x == null ? '' : `, 수익률 ${x > 0 ? '+' : ''}${x}%`), parts: ['@' + name, ...money(digits(v)), '원이에요', ...(x == null ? [] : rate(x)), ...level(lv)] };
+      }
+      if (hello) { const h = hello; hello = null; return h; }
+      const a = account;
+      if (!a || a.total == null) return a && { key: '' };
+      const x = a.pnl != null && a.cost ? a.pnl / a.cost * 100 : null;
+      return { key: 'a|' + a.label + a.total, show: `${a.label} ${won(a.total)}` + (a.pnl == null ? '' : `, ${a.pnl < 0 ? '손실' : '수익'} ${won(Math.abs(a.pnl))}`),
+        parts: [...(a.label === '전체' ? ['지금 총자산은'] : ['@' + a.label, '계좌']), ...money(a.total), '원이에요', ...(a.pnl == null ? [] : [a.pnl < 0 ? '손실은' : '수익은', ...money(a.pnl), ...(x == null ? ['원이에요'] : ['원, ', ...rate(x)])])] };
+    };
+
+    const stop = () => { run++; live.forEach((s) => { try { s.stop(); } catch { /* 이미 끝남 */ } }); live = []; if (avatar) avatar.play({ action: 'idle' }); };
+    const load = (u, cut) => once(u, async () => {
+      const b = await ctx.decodeAudioData(await file(u, 'arrayBuffer'));
+      if (!cut) return { b, from: 0, long: b.duration };
+      const x = b.getChannelData(0); let i = 0, j = x.length - 1;      // 토막끼리 붙게 앞뒤 빈 소리를 뺌
+      while (i < j && Math.abs(x[i]) < .004) i++;
+      while (j > i && Math.abs(x[j]) < .004) j--;
+      return { b, from: i / b.sampleRate, long: (j - i) / b.sampleRate + .03 };
+    });
+    const awake = async () => {      // 첫 화면은 손가락이 한 번 닿아야 소리가 나는 휴대폰이 있음
+      if (ctx.state === 'running') return;
+      ctx.resume().catch(() => {});
+      await new Promise((r) => setTimeout(r, 150));
+      if (ctx.state === 'running') return;
+      paintButton(true);
+      await new Promise((r) => { const f = () => { if (ctx.state === 'running') { ctx.removeEventListener('statechange', f); r(); } }; ctx.addEventListener('statechange', f); });
+    };
+    const speak = async (s) => {
+      stop();
+      const me = run;
+      ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+      let urls, line, rest = [];      // rest: 토막 뒤에 쉬는 시간
+      const made = s.key && /^[vlc]\|/.test(s.key) ? await daily().then((j) => j.clips[s.key], () => null) : null;
+      if (made) { urls = [RAW + 'd/' + made[0]]; line = made[2]; }
+      else {
+        if (/^[vlc]\|/.test(s.key)) delete kept.daily;      // 다음에 볼 때 새로 만든 소리가 있는지 다시 물음
+        const B = await bank(), parts = s.parts.filter((p) => B[p]);
+        urls = parts.map((p) => 'voice/' + B[p][0]); line = parts.map((p) => p.replace('@', '')).join(' '); rest = parts.map((p) => (/요$|, $/.test(p) ? .28 : p[0] === '@' ? .12 : .015));
+      }
+      const clips = await Promise.all(urls.map((u) => load(u, !made)));
+      if (me !== run || !clips.length) return;
+      await awake();
+      if (me !== run) return;
+      paintButton();
+      let t = ctx.currentTime + .06; const t0 = t;
+      clips.forEach((c, i) => {
+        const x = ctx.createBufferSource(); x.buffer = c.b; x.connect(ctx.destination); x.start(t, c.from, c.long); live.push(x);
+        t += c.long + (rest[i] || 0);
+      });
+      if (s.show && !$('#who').hidden) $('#say').textContent = s.show;
+      if (avatar) { avatar.play({ action: 'speak', line }); const k = (t - t0) / avatar.tl.duration; avatar.tl.forEach((x) => { x.t *= k; }); avatar.tl.duration = t - t0; avatar.end = avatar.t0 + t - t0; }
+    };
+    let turn = 0;
+    const look = async (g = '', again) => {
+      if (!on) return false;
+      const me = ++turn;
+      if (g[0] === 't' && !$('#mine').hidden) await new Promise((r) => setTimeout(r, 700));      // 금액이 다 올라간 뒤에
+      for (let i = 0; i < 20 && me === turn; i++) {
+        const s = scene(g);
+        if (s) { if (s.key && (again || s.key !== last)) { last = s.key; past = s; await speak(s).catch((e) => console.warn('목소리', e)); } return true; }
+        await new Promise((r) => setTimeout(r, 250));
+      }
+      return true;
+    };
+    button.addEventListener('click', () => {
+      if (on && ctx && ctx.state !== 'running') return;      // 기다리던 소리를 깨우는 누름. 끄기가 아님
+      on = !on; last = ''; paintButton();
+      try { localStorage.setItem('easystock.voice', on ? 'on' : 'off'); } catch { /* 이번만 */ }
+      if (on) look(); else { turn++; stop(); }
+    });
+    for (const e of ['touchend', 'click']) document.addEventListener(e, () => { if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {}); }, true);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { turn++; stop(); } });
+    paintButton();
+    return {
+      look, stop, again: () => on && past && (speak(past).catch(() => {}), true),
+      account: (a) => { account = a; }, face: (a) => { avatar = a; },
+      hello: (t) => { const m = /총자산은 ([\d,]+)원/.exec(t); if (m) hello = { key: 'hello', show: t, parts: ['지금 총자산은', ...money(digits(m[1])), '원이에요'] }; },
+    };
+  })();
+
   /* 화면 원본(SCREENS)을 한 칸에 올림. 모양과 이름이 서로 섞이지 않게 그림자 칸(shadow)에 넣고, 봇에게 하던 부탁은 answer가 대신 답함 */
   const mount = (box, name, pub, answer, more = {}) => {
     const ev = {}, root = box.attachShadow({ mode: 'open' });
@@ -557,8 +692,8 @@ const JIYUN_PHOTO="data:image/webp;base64,UklGRphbAABXRUJQVlA4WAoAAAAQAAAAfwEA3w
     root.innerHTML = SCREENS[name].html;
     root.addEventListener('click', (e) => {
       const g = e.target.closest('[data-g]'), a = e.target.closest('a');
-      if (g) T.G(g.dataset.g);
-      if (a) { e.preventDefault(); if (/^https:\/\/youtu\.be\/[\w-]{6,20}$/.test(a.href)) inside ? W.openLink(a.href) : open(a.href, '_blank', 'noopener,noreferrer'); }
+      if (g) { T.G(g.dataset.g); VOICE.look(g.dataset.g); }
+      if (a) { e.preventDefault(); VOICE.stop(); if (/^https:\/\/youtu\.be\/[\w-]{6,20}$/.test(a.href)) inside ? W.openLink(a.href) : open(a.href, '_blank', 'noopener,noreferrer'); }
     });
     for (const n of ['pointerdown', 'pointermove', 'pointerleave']) root.addEventListener(n, (e) => { if (e.target.closest && e.target.closest('[data-p]')) T.G(e); }, true);
     const m = { T, root };
@@ -574,7 +709,7 @@ const JIYUN_PHOTO="data:image/webp;base64,UklGRphbAABXRUJQVlA4WAoAAAAQAAAAfwEA3w
   const warn = (id, t) => { const w = $(`#${id} .warn`); w.textContent = t; w.hidden = !t; };
 
   /* ── 차트 ── */
-  const PUB = [['ndx', '나스닥'], ['spy', 'S&P500'], ['gld', '금'], ['ks200', '코스피'], ['btc', '비트코인']];
+  const PUB = [['qqq', '나스닥'], ['spy', 'S&P500'], ['gld', '금'], ['ks200', '코스피'], ['btc', '비트코인']];
   const chartMine = (t) => { mount($('#chart .s'), 'chart', t, () => null); };
   const chartPub = async () => {
     const all = (await Promise.all(PUB.map(async ([k, n]) => [k, n, await pull(k)]))).filter((x) => x[2] && x[2].rows && x[2].rows.c && x[2].rows.c.length > 60);
@@ -613,7 +748,7 @@ const JIYUN_PHOTO="data:image/webp;base64,UklGRphbAABXRUJQVlA4WAoAAAAQAAAAfwEA3w
     const count = (b, v) => { const from = shown, t = performance.now(), me = (b.me = {}); shown = v;
       const run = (n) => { if (b.me !== me) return; const e = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : Math.min(1, (n - t) / 600); b.textContent = won(v - (v - from) * (1 - e) ** 3); if (e < 1) requestAnimationFrame(run); }; requestAnimationFrame(run); };
     const pick = (i) => {
-      now = i;
+      now = i; VOICE.account(ACC[i]);
       const a = ACC[i], s = $('#sum'), b = el('b'), row = el('div');
       [...$('#acc').children].forEach((x, k) => { x.className = k === i ? 'o' : ''; x.setAttribute('aria-pressed', k === i); });
       $('#acc').children[i].scrollIntoView({ block: 'nearest', inline: 'center' });
@@ -628,7 +763,7 @@ const JIYUN_PHOTO="data:image/webp;base64,UklGRphbAABXRUJQVlA4WAoAAAAQAAAAfwEA3w
       if (a.park) P.replaceChildren(...a.park.map((x) => { const d = el('div'), r = el('span', '', won(x.v)); r.append(el('small', '', `연 ${x.r}% · ` + (x.y == null ? '수익률 확인 불가' : `수익률 ${x.y.toFixed(3)}%`))); d.append(el('b', '', x.n), r); return d; }));
       if (a.pack) { if (hold) { hold.T.G('x'); hold.T.publicData = a.pack; hold.T.G('t0'); hold.T.fire('chatDataChanged'); } else hold = mount($('#hold'), 'holdings', a.pack, (q) => (q[0] === 'h' ? detail(q.slice(2)) : '')); }
     };
-    $('#acc').replaceChildren(...ACC.map((a, i) => { const x = el('button', '', a.label); x.type = 'button'; x.addEventListener('click', () => pick(i)); return x; }));
+    $('#acc').replaceChildren(...ACC.map((a, i) => { const x = el('button', '', a.label); x.type = 'button'; x.addEventListener('click', () => { pick(i); VOICE.look(); }); return x; }));
     pick(0);
   };
 
@@ -639,11 +774,13 @@ const JIYUN_PHOTO="data:image/webp;base64,UklGRphbAABXRUJQVlA4WAoAAAAQAAAAfwEA3w
     tabs.forEach(([k], j) => { $('#' + k).hidden = j !== i; $('#tab').children[j + 1].setAttribute('aria-pressed', j === i); });
     $('#tab s').style.transform = `translateX(${i * 100}%)`;
     if (!open_[id]) { open_[id] = 1; Promise.resolve().then(start).catch(() => warn(id, '화면을 그리지 못했어요. 텔레그램에서 버튼을 다시 눌러 주세요.')); }
+    VOICE.look();
   };
   const jiyun = (say) => {
     if (!Array.isArray(say) || typeof say[1] !== 'string' || !say[1]) return;
     const a = new Jiyun.Avatar($('#face'), { photo: JIYUN_PHOTO }), go = () => { $('#say').textContent = say[1]; a.play({ action: say[0], line: say[1] }); };
-    $('#who').hidden = false; $('#who').addEventListener('click', go); go();
+    VOICE.face(a); VOICE.hello(say[1]);
+    $('#who').hidden = false; $('#who').addEventListener('click', () => { if (!VOICE.again()) go(); }); go();
   };
   const stop = () => { $('#empty').hidden = false; };
   try {

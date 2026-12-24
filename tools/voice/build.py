@@ -15,7 +15,7 @@ import speech
 
 BASE = "https://uio412-source.github.io/my-website/data/ungjup/"
 VOICE, SPEED, STEPS = "F3", 1.1, 10
-CHARTS = ["ndx", "spy", "gld", "ks200", "btc"]      # easystock.html의 PUB과 같은 종목
+CHARTS = ["qqq", "spy", "gld", "ks200", "btc"]      # easystock.html의 PUB과 같은 종목
 _tts = None
 
 
