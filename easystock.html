@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'sha256-lEcMbOnOs/QJSZjgj8KAF+5/4WtAkknyIBYpzY50ih0=' 'sha256-mKWXf/xF0MAageTv0ez5nTckgv1XyVAJJq4ZkW5olt4=' https://telegram.org;style-src 'unsafe-inline';connect-src 'self';img-src 'self' data:;base-uri 'none';form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'sha256-lEcMbOnOs/QJSZjgj8KAF+5/4WtAkknyIBYpzY50ih0=' 'sha256-WkLjGW8W3tHuvZzFBnKKGAR88myn5co9Gj+uTEbSNW4=' https://telegram.org;style-src 'unsafe-inline';connect-src 'self';img-src 'self' data:;base-uri 'none';form-action 'none'">
 <title>이지스탁</title>
 <style>/* 색과 모양은 Mr. Stocks(style.css)의 값을 그대로 씀. 밝은 모드가 기본, 어두움은 html.dark */
 :root{color-scheme:light;--bg:#eef2f8;--card:rgba(255,255,255,.92);--solid:#fff;--sub:#f4f6fa;--line:rgba(16,24,40,.10);--ink:#1c2330;--mut:#4b5565;--pri:#2456e8;--pri1:rgba(36,86,232,.11);--on:#fff;--dark:#1c2330;--ondark:#fff;
@@ -356,15 +356,15 @@ const ASK = (() => {
   const size = (s) => (s === 'all' || s === 'half' ? s : (s.u === 'w' || s.u === 'd' || s.u === 'q' ? s.u : (() => { throw new Error('크기'); })()) + val(s.v));
   const when = (w) => (!w || w === 'n' ? '' : w === 'h' ? '_h' : (w.k === 'l' ? '_l' : '_g') + val(w.v));
   const bits = (picked, sy) => { let out = ''; for (let i = 0; i < sy.length; i += 6) { let v = 0; for (let k = 0; k < 6 && i + k < sy.length; k++) if (picked.has(sy[i + k].y)) v |= 1 << k; out += ABC[v]; } return out; };
-  const pickOf = (head, list, ls, sy) => {                       // 짧으면 종목을 그대로, 길면 목록 이름과 비트로
-    const plain = head + '_' + list.map(sym).join('_');
+  const pickOf = (head, list, ls, sy, at = '') => {              // 짧으면 종목을 그대로(때는 맨 뒤), 길면 목록 이름과 비트로(때는 크기 바로 뒤)
+    const plain = head + '_' + list.map(sym).join('_') + at;
     if (plain.length <= MAX || !ls || list.some((y) => !sy.some((x) => x.y === y))) return plain;
-    return `${head}_x${ls}_B${bits(new Set(list), sy)}`;
+    return `${head}${at}_x${ls}_B${bits(new Set(list), sy)}`;
   };
   return {
     MAX,
     one: (side, y, s, w) => `a1_${side}_${sym(y)}_${size(s)}${when(w)}`,
-    many: (side, list, s, ls, sy) => pickOf(`a1_m${side}_${size(s)}`, list, ls, sy),
+    many: (side, list, s, ls, sy, w) => { if (w && w !== 'n' && w !== 'h') throw new Error('때'); return pickOf(`a1_m${side}_${size(s)}`, list, ls, sy, when(w)); },
     pack: (list, ls, sy) => pickOf('a1_k', list, ls, sy),
     plan: (y, what) => `a1_p_${sym(y)}_${what === 'on' || what === 'off' ? what : size(what)}`,
     chart: (y) => `a1_c_${sym(y)}`,
@@ -720,11 +720,16 @@ const JIYUN_PHOTO="data:image/webp;base64,UklGRphbAABXRUJQVlA4WAoAAAAQAAAAfwEA3w
   /* ── 브리핑: 소리로 들을 글도 여기서 지음 ── */
   const hits = () => [...DIR.values()].filter((x) => x.z > 0 && x.v), names = (l, n = 3) => l.slice(0, n).map((x) => x.n).join(', ') + (l.length > n ? ` 등 ${l.length}종목` : '');
   const calm = (o) => !o.ask && (o.g ? o.g[2] == null || o.g[3] == null || (o.g[0] >= o.g[2] && o.g[0] <= o.g[3]) : /그대로|이대로|없습니다|없어요/.test(o.say || ''));       // 손댈 것이 없는 줄
+  const rest = (o) => /기다리|보류/.test(o.say || '');                             // 봇이 '기다리기' · '의견 보류'라고 한 줄: 하실 일로 올리지 않음
+  const nights = () => { const k = M && M.plan && /^(\d+)\s?거래일치/.exec(M.plan.enough); return k ? +k[1] : null; }, SOON = 5;       // 모으기에 쓸 달러가 며칠치 남았는지(모르면 null). 5거래일치부터 알리는 것은 봇과 같음
   const todo = () => {
     if (M && M.off) return { t: '지금은 주문이 멈춰 있습니다', p: M.off, b: '채팅에서 확인하기', f: () => send(ASK.view('menu'), '메뉴') };
+    const N = nights(), swap = (t, p) => ({ t, p, b: '얼마나 바꿀지 보기', f: () => send(ASK.view('cash'), '예수금과 환전') });
+    if (N === 0) return swap('모으기에 쓸 달러가 모자랍니다', '토스 앱에서 달러로 바꾸시면 다음 모으기가 빠지지 않습니다.');
     if (M && M.pack && M.pack.rows.length) return { t: `줍줍 제안 ${M.pack.n}종목이 기다립니다`, p: `${M.pack.usd === null ? '' : `모두 ${usd(M.pack.usd)}입니다. `}누르셔야만 삽니다.`, b: '제안 보기', f: () => { st.plan = 'k'; show('plan'); } };
-    const o = M && M.ops && M.ops.find((x) => x.ask); if (o) return { t: `${o.n}: ${o.say}`, p: o.why, b: '자세히 보기', f: () => opsSheet(o) };
-    const w = M && M.ops && M.ops.find((x) => !calm(x)); if (w) return { t: `${w.n}: ${w.say}`, p: w.why, b: '자세히 보기', f: () => opsSheet(w) };
+    if (N !== null && N <= SOON) return swap(`모으기에 쓸 달러가 ${N}거래일치 남았습니다`, '평일 낮에 미리 바꿔 두시면 모으기가 끊기지 않습니다.');
+    const o = M && M.ops && M.ops.find((x) => x.ask && !rest(x)); if (o) return { t: `${o.n}: ${o.say}`, p: o.why, b: '자세히 보기', f: () => opsSheet(o) };
+    const w = M && M.ops && M.ops.find((x) => !calm(x) && !rest(x)); if (w) return { t: `${w.n}: ${w.say}`, p: w.why, b: '자세히 보기', f: () => opsSheet(w) };
     if (M && !(M.pack && M.ops)) return { t: '오늘 할 일을 아직 받지 못했습니다', p: '', b: '지금 값 받기', f: () => send(ASK.fresh('home'), '지금 값으로 다시 열기'), no: 1 };
     return { t: '오늘은 하실 일이 없습니다', p: M && M.plan && M.plan.next ? `${M.plan.next}에 매일모으기가 저절로 나갑니다.` : '' };
   };
@@ -751,11 +756,11 @@ const JIYUN_PHOTO="data:image/webp;base64,UklGRphbAABXRUJQVlA4WAoAAAAQAAAAfwEA3w
     if (D.total !== null) out.push(h('button.card.pad', { style: { textAlign: 'left' }, on: () => show('bal') }, h('div.sp', { style: { alignItems: 'center' } }, h('small', '총자산'), I('go', 'go')), h('div.big', won(D.total)), cost ? h('div.meta', { style: { marginTop: '4px' } }, h('span', '보유 주식 ', rate(pnl / cost * 100, 'b')), h('span', gain(pnl))) : null));
     out.push(h('div.card.pad' + (T.b ? '.todo' : ''), h('div.k', T.b ? '오늘 할 일' : '오늘'), h('h2', mask(T.t)), T.p ? h('p', mask(T.p)) : null, T.b ? h('button.btn.m', { on: T.f }, T.b) : null));
     if (P) out.push(h('button.card.li', { on: () => { st.plan = 'p'; show('plan'); } }, h('span.ck', { style: { borderColor: 'transparent', background: 'var(--ok1)', color: 'var(--ok)' } }, I('ok')), h('div', h('b', '매일모으기'), h('span', mask(P.done) || (P.next ? '다음 ' + P.next : ''))), I('go', 'go')));
-    if (M.ops && M.ops.length) out.push(head('운용현황 분석'), h('div.card.list', M.ops.map((o) => h('button.li', { on: () => opsSheet(o) }, h('div', h('b', o.n), h('p', mask(o.say))), calm(o) ? h('span.lv.ok', '그대로') : h('span.lv.z1', '확인'), I('go', 'go')))));
+    if (M.ops && M.ops.length) out.push(head('운용현황 분석'), h('div.card.list', M.ops.map((o) => h('button.li', { on: () => opsSheet(o) }, h('div', h('b', o.n), h('p', mask(o.say))), calm(o) ? h('span.lv.ok', '그대로') : rest(o) ? null : h('span.lv.z1', '확인'), I('go', 'go')))));
     const mk = h('div.chips', { style: { minHeight: '96px' } }, h('p.none', '불러오는 중입니다.')); out.push(head('시장', '차트 보기', () => { st.mk = 'c'; show('chart'); }), mk);
     pub('index').then((x) => { const L = assets(x); if (!L.length) { mk.replaceChildren(h('p.none', '시장 자료를 지금 못 읽었습니다.')); return; } mk.replaceChildren(...L.map((q) => marketCard(q, false, () => { st.asset = q.id; st.mk = 'c'; show('chart'); }))); });
     const S = M.split, H = M.hung;
-    out.push(head('바로가기'), h('div.grid', [
+    out.push(M.log && M.log.length ? head('바로가기', '요즘 한 일', logSheet) : head('바로가기'), h('div.grid', [
       ['coin', 'USDT 스플릿', () => (S ? splitSheet() : send(ASK.view('split'), 'USDT 스플릿'))], ['bell', H && H.length ? `걸린 주문 ${H.length}` : '걸린 주문', () => (H ? hungSheet() : send(ASK.view('hung'), '걸린 주문'))], ['cash', '예수금·환전', () => cashSheet()], ['bank', '파킹통장', () => (D.acc.some((x) => x.park) ? parkSheet() : send(ASK.view('park'), '파킹통장'))],
       ['doc', '오늘 보고', () => send(ASK.view('rep'), '오늘 보고')], ['play', '증시 소식', () => { st.mk = 'n'; show('news'); }], ['chat', '글 메뉴', () => send(ASK.view('menu'), '글 메뉴')], ['gear', '설정', () => (M.set ? setSheet() : send(ASK.view('set'), '설정'))],
     ].map(([i, t, f]) => h('button.card', { on: f }, I(i), h('span', t)))));
@@ -767,11 +772,12 @@ const JIYUN_PHOTO="data:image/webp;base64,UklGRphbAABXRUJQVlA4WAoAAAAQAAAAfwEA3w
   const opsSheet = (o) => {
     const box = [hd(null, o.n, '운용현황 분석'), h('p.sum', mask(o.say)), o.why ? h('div.box', h('small', '근거'), h('p', mask(o.why))) : null];
     if (o.g) { const [now, goal, lo, hi] = o.g; box.push(h('div.box', h('div.sp', h('span', '주식 비중'), h('b', `${now}%`)), h('div.gauge', { style: { background: lo != null && hi != null ? `linear-gradient(90deg,var(--line) ${lo}%,var(--ok) ${lo}%,var(--ok) ${hi}%,var(--line) ${hi}%)` : 'var(--line)' } }, h('i', { style: { left: `${Math.max(2, Math.min(98, now))}%` } })), h('div.ends', h('span', '0%'), h('span', `목표 ${goal}%`), h('span', '100%')))); }
-    sheet(o.n, box, [o.ask ? go('제안 보기', o.ask, o.n + ' 제안', '.m') : null, go('채팅에서 자세히', ASK.view(o.id), o.n + ' 분석')]);
+    sheet(o.n, box, [o.ask && o.ask !== ASK.view(o.id) ? go('제안 보기', o.ask, o.n + ' 제안', '.m') : null, go('채팅에서 자세히', ASK.view(o.id), o.n + ' 분석', o.ask && o.ask !== ASK.view(o.id) ? '' : '.m')]);
   };
+  const logSheet = () => sheet('요즘 한 일', [hd(null, '요즘 한 일', '이지스탁이 최근에 낸 주문입니다'), h('div.card.list', M.log.map(([t, x]) => h('div.li', h('div', h('b', { style: { whiteSpace: 'normal' } }, mask(x)), h('span', t)))))]);
   const splitSheet = () => sheet('USDT 스플릿', [hd(null, 'USDT 스플릿', '정해 둔 간격으로 사고팝니다'), M.split.map((s) => h('div.box', h('div.sp', h('b', s.n), h('span.lv' + (s.on ? '.ok' : '.off'), s.on ? '켜짐' : '멈춤')), h('div.meta', { style: { margin: '6px 0 10px' } }, h('span', '지금 ', h('b', s.p)), h('span', '누적 수익 ', h('b', hide ? '•••' : s.w))), s.b ? [h('div.bar', Array.from({ length: Math.min(s.b, 20) }, (_, i) => h('i', { style: { flex: 1, background: i < s.a ? 'var(--pri)' : 'var(--line)' } }))), h('small', `${s.b}차수 가운데 ${s.a}차수를 갖고 있습니다.`)] : null)), M.split.length ? null : h('p.none', '돌고 있는 스플릿이 없습니다.')], [go('채팅에서 바꾸기', ASK.view('split'), 'USDT 스플릿', '.m')]);
   const hungSheet = () => sheet('걸린 주문', [hd(null, '걸린 주문', '아직 사거나 팔지 않은 주문입니다'), M.hung.length ? h('div.card.list', M.hung.map(([n, s, a, c]) => h('div.li', h('div', h('b', `${n} ${s}`), h('p', c)), h('div.v', h('b', mask(a)))))) : h('p.none', '걸린 주문이 없습니다.')], [go(M.hung.length ? '채팅에서 취소하거나 고치기' : '채팅에서 다시 확인', ASK.view('hung'), '걸린 주문', '.m')]);
-  const cashSheet = () => { const b = M.buy, c = D.acc.filter((x) => x.cash !== null); sheet('예수금', [hd(null, '예수금', '지금 주문에 쓸 수 있는 돈'), b ? h('div.st', { style: { gridTemplateColumns: '1fr 1fr' } }, h('div', h('small', '원'), h('b', won(b.won))), h('div', h('small', '달러'), h('b', b.usd === null ? '–' : hide ? '•••' : usd(b.usd)))) : null, c.length ? h('div.card.list', c.map((x) => h('div.li', h('div', h('b', x.label)), h('div.v', h('b', won(x.cash)))))) : null, M.plan && M.plan.enough ? h('p.note', { style: { background: 'var(--ok1)', color: 'var(--ok)' } }, `모으기에 쓸 달러는 ${M.plan.enough} 넉넉합니다.`) : null], [go('채팅에서 환전 안내 보기', ASK.view('cash'), '예수금과 환전', '.m')]); };
+  const cashSheet = () => { const b = M.buy, c = D.acc.filter((x) => x.cash !== null); sheet('예수금', [hd(null, '예수금', '지금 주문에 쓸 수 있는 돈'), b ? h('div.st', { style: { gridTemplateColumns: '1fr 1fr' } }, h('div', h('small', '원'), h('b', won(b.won))), h('div', h('small', '달러'), h('b', b.usd === null ? '–' : hide ? '•••' : usd(b.usd)))) : null, c.length ? h('div.card.list', c.map((x) => h('div.li', h('div', h('b', x.label)), h('div.v', h('b', won(x.cash)))))) : null, M.plan && M.plan.enough ? (nights() !== null && nights() <= SOON ? h('p.note', nights() ? `모으기에 쓸 달러가 ${nights()}거래일치만 남았습니다.` : '모으기에 쓸 달러가 모자랍니다.') : h('p.note', { style: { background: 'var(--ok1)', color: 'var(--ok)' } }, `모으기에 쓸 달러는 ${M.plan.enough} ${nights() === null ? '넉넉합니다' : '남아 있습니다'}.`)) : null], [go('채팅에서 환전 안내 보기', ASK.view('cash'), '예수금과 환전', '.m')]); };
   const parkSheet = () => { const p = D.acc.find((x) => x.park); sheet('파킹통장', [hd(null, '파킹통장', won(p.total)), parkList(p)], [go('채팅에서 금액 고치기', ASK.view('park'), '파킹통장', '.m')]); };
   const parkList = (p) => h('div.card.list', p.park.map((x) => h('div.li', h('div', h('b', x.n), h('span', x.r && parseFloat(x.r) ? `연 ${x.r}${/%/.test(x.r) ? '' : '%'}` : '')), h('div.v', h('b', won(x.v)), x.y === null ? null : h('span', { class: cls(x.y) }, `이자 ${pct(x.y, 2)}`)))));
   const setSheet = () => { const s = M.set, row = (t, v) => h('div.li', h('div', h('b', t)), h('div.v', h('b', v || '꺼짐'))); sheet('설정', [hd(null, '설정', '시각은 채팅에서 바꿉니다'), h('div.card.list', row('아침 브리핑', s.morning), row('저녁 브리핑', s.evening), row('줍줍 제안', s.pack)), h('button.btn', { on: () => send(ASK.quiet(!s.quiet), s.quiet ? '조용히 풀기' : '오늘은 조용히') }, I('bell'), s.quiet ? '알림 다시 받기' : '오늘은 조용히 하기')], [go('채팅에서 설정 열기', ASK.view('set'), '설정', '.m', 'gear')]); };
@@ -809,7 +815,7 @@ const JIYUN_PHOTO="data:image/webp;base64,UklGRphbAABXRUJQVlA4WAoAAAAQAAAAfwEA3w
       if (x.more) b.push(h('div.st', ['지금 가격', '내 평단', '가진 수량', 'RSI', '1년 고점보다', '200일선보다'].map((t, i) => h('div', h('small', t), h('b', i === 2 && hide ? '•••' : x.more[i] && x.more[i] !== '–' && x.more[i] !== 'null' ? x.more[i] : '–')))));
     } else if (o.z !== null) b.push(h('p', o.z ? `지금 줍줍 ${ZONE[o.z]}입니다.` : '지금은 줍줍 구간이 아닙니다.'));
     if (M && !tradable(o)) return sheet(o.n, b, [go('채팅에서 USDT 스플릿 보기', ASK.view('split'), 'USDT 스플릿', '.m')]);
-    sheet(o.n, b, M ? [off(), h('div.two', h('button.btn.m', { disabled: !!M.off, on: () => order('b', [y]) }, '더 사기'), h('button.btn', { disabled: !!M.off || !sellable(o), on: () => order('s', [y]) }, '팔기')), go('차트 보기', ASK.chart(y), o.n + ' 차트', '', 'line')] : null);
+    sheet(o.n, b, M ? [off(), h('div.two', h('button.btn.m', { disabled: !!M.off, on: () => order('b', [y]) }, '더 사기'), h('button.btn', { disabled: !!M.off || !sellable(o), on: () => order('s', [y]) }, '팔기')), (() => { const c = go('차트 보기', ASK.chart(y), o.n + ' 차트', '', 'line'), r = M.plan && M.plan.rows.find((q) => q.y === y), can = M.plan && (r || (M.plan.rows.length && o.cur !== '₩')); return can ? h('div.two', c, h('button.btn', { disabled: !!M.off, on: () => planSheet(r || { y, v: null, how: '', on: true, day: false, why: '', fresh: true }) }, I('stack'), '매일모으기')) : c; })()] : null);
   };
 
   /* ── 주문: 고르기 ── */
@@ -853,7 +859,7 @@ const JIYUN_PHOTO="data:image/webp;base64,UklGRphbAABXRUJQVlA4WAoAAAAQAAAAfwEA3w
       const stop = !!M.off || !o.u || low || big || over || few.length || more.length || half.length || dot || kdot || (!whole && !v) || (o.w === 'p' && !(trig > 0));
       const at = o.w === 'n' ? '' : o.w === 'h' ? '장이 열리고 1시간 뒤에 ' : trig > 0 ? `${T.cur === '₩' ? open(trig) : usd(trig)} ${side === 'b' ? '이하가' : '이상이'} 되면 ` : '';
       const text = !o.u ? '얼마나 팔지 골라 주세요.' : whole ? `${one ? josa(X0[0].n, '을', '를') : `${list.length}종목을`} ${at}${o.u === 'all' ? '모두' : '절반'} 팝니다.` : v ? `${one ? josa(X0[0].n, '을', '를') : `${list.length}종목을 각각`} ${at}${unit}${o.u === 'q' ? '' : '어치'} ${side === 'b' ? '삽니다' : '팝니다'}.${!one && o.u !== 'q' ? ` 모두 ${o.u === 'w' ? open(v * list.length) : usd(v * list.length)}입니다.` : ''}` : side === 'b' ? '얼마나 살지 정해 주세요.' : '얼마나 팔지 정해 주세요.';
-      const ask = () => { const s = whole ? o.u : { u: o.u, v }, w = o.w === 'p' ? { k: side === 'b' ? 'l' : 'g', v: trig } : o.w; return one ? ASK.one(side, list[0], s, w) : ASK.many(side, list, s, M.ls, M.sy || []); };
+      const ask = () => { const s = whole ? o.u : { u: o.u, v }, w = o.w === 'p' ? { k: side === 'b' ? 'l' : 'g', v: trig } : o.w; return one ? ASK.one(side, list[0], s, w) : ASK.many(side, list, s, M.ls, M.sy || [], w); };
       foot.replaceChildren(...[h('p.sum', { 'aria-live': 'polite' }, text), ...warn.map((t) => h('p.note', t)), h('button.btn.m', { disabled: !!stop, on: () => { let a = ''; try { a = ask(); } catch (e) { return toast('금액을 다시 확인해 주세요.'); } send(a, { side, list, text }); } }, I('doc'), '채팅에서 주문서 보기'), h('small', HOW() || '아직 주문이 나가지 않습니다. 채팅에서 한 번 더 확인합니다.')].filter(Boolean));
       body.querySelectorAll('[data-p]').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.p === v)));
     };
@@ -865,7 +871,7 @@ const JIYUN_PHOTO="data:image/webp;base64,UklGRphbAABXRUJQVlA4WAoAAAAQAAAAfwEA3w
         UNIT.length > 1 ? seg(UNIT, o.u, (k) => { o.u = k; o.v = ''; paint(); }) : null,
         whole ? null : h('label.amt', inp, h('span', o.u === 'w' ? '원' : o.u === 'd' ? '달러' : '주')),
         whole ? null : pre(PRE[o.u].filter((v) => !(o.u === 'w' && side === 'b' && B.one && v > B.one)).map((v) => h('button.chip', { 'data-p': v, 'aria-pressed': 'false', on: () => { buzz(); o.v = v.toLocaleString('ko-KR'); inp.value = o.v; inp.half = false; live(); } }, say(o.u, v)))),
-        one ? h('div', h('p.q', { style: { marginBottom: '8px' } }, '언제'), chips([['n', '지금'], ['h', '장 시작 1시간 뒤'], ['p', '값이 되면']], o.w, (k) => { o.w = k; paint(); }, 'div.wrap')) : null,
+        h('div', h('p.q', { style: { marginBottom: '8px' } }, '언제'), chips([['n', '지금'], ['h', '장 시작 1시간 뒤'], ...(one ? [['p', '값이 되면']] : [])], o.w, (k) => { o.w = k; paint(); }, 'div.wrap')),
         o.w === 'p' ? h('div', h('label.amt', kin, h('span', `${T.cur === '₩' ? '원' : '달러'} ${side === 'b' ? '이하' : '이상'}`)), T.p ? h('div', { style: { marginTop: '10px' } }, h('p.q', { style: { marginBottom: '8px' } }, `지금 ${price(T)}보다`), pre((side === 'b' ? [-3, -5, -10] : [3, 5, 10]).map((d) => h('button.chip', { on: () => { buzz(); o.k = String(T.cur === '₩' ? Math.round(T.p * (1 + d / 100) / 5) * 5 : +(T.p * (1 + d / 100)).toFixed(2)); kin.value = o.k; kin.half = false; live(); } }, `${Math.abs(d)}% ${d < 0 ? '아래' : '위'}`)))) : null) : null,
       ].filter(Boolean)); live();
     };
@@ -878,21 +884,22 @@ const JIYUN_PHOTO="data:image/webp;base64,UklGRphbAABXRUJQVlA4WAoAAAAQAAAAfwEA3w
     const P = M.plan, K = M.pack, out = [off(), seg([['p', '매일모으기'], ['k', '줍줍 제안', K && K.rows.length ? K.n : 0]], st.plan, (k) => { st.plan = k; keep(); })];
     if (st.plan === 'k') return out.concat(packView(K));
     if (!P) return out.concat(lack('매일모으기 값이 아직 실려 오지 않았습니다.', 'plan'));
-    out.push(h('div.card.pad', h('small', '하루에 모으는 금액'), h('div.big', won(P.sum)), h('div.meta', { style: { marginTop: '4px' } }, P.next ? h('span', '다음 ', h('b', P.next)) : null, P.enough ? h('span', '달러는 ', h('b', P.enough), ' 넉넉') : null), P.done ? h('p', { style: { marginTop: '10px', display: 'flex', gap: '7px', alignItems: 'center', color: 'var(--ok)', fontWeight: 600 } }, I('ok'), mask(P.done)) : null));
+    const daily = (x) => x.on && (!x.how || /매일/.test(x.how)), add = (l) => l.reduce((s, x) => s + (x.v || 0), 0), D1 = P.rows.filter(daily), W1 = P.rows.filter((x) => x.on && !daily(x)), sum = P.rows.length && D1.every((x) => x.v !== null) ? add(D1) : P.sum;       // 매주 사는 것은 하루 금액에 섞지 않고 따로 적음
+    out.push(h('div.card.pad', h('small', '하루에 모으는 금액'), h('div.big', won(sum)), h('div.meta', { style: { marginTop: '4px' } }, P.next ? h('span', '다음 ', h('b', P.next)) : null, nights() === 0 ? h('b', '달러가 모자랍니다') : P.enough ? h('span', '달러는 ', h('b', P.enough), nights() === null ? ' 넉넉' : nights() > SOON ? ' 남음' : '만 남음') : null, W1.length ? h('span', W1.length === 1 ? W1[0].how.replace(/\s?\d\d:\d\d$/, '') + ' ' : `매일 아닌 ${W1.length}종목 `, h('b', W1.some((x) => x.v === null) ? '–' : won(add(W1)))) : null), P.done ? h('p', { style: { marginTop: '10px', display: 'flex', gap: '7px', alignItems: 'center', color: 'var(--ok)', fontWeight: 600 } }, I('ok'), mask(P.done)) : null));
     const by = ['core', 'core7', 'stocks', ''].map((g) => [g, P.rows.filter((x) => ((DIR.get(x.y) || {}).g || '') === g || (g === '' && !GRP[(DIR.get(x.y) || {}).g]))]).filter((x) => x[1].length);
-    by.forEach(([g, L]) => out.push(h('div.h', h('h2', GRP[g] || (by.length > 1 ? '그 밖' : '모으는 종목')), h('small', ((a) => `${a.length}종목 · ${won(a.reduce((s, x) => s + (x.v || 0), 0))}${a.length < L.length ? ` (${L.length - a.length}종목 쉼)` : ''}`)(L.filter((x) => x.on)))), h('div.card.list', L.map((x) => h('button.li', { on: () => planSheet(x) }, tile(x.y), h('div', h('b', nameOf(x.y)), h('span', nameOf(x.y) === x.y ? null : h('span', x.y), x.on ? (x.how && x.how !== '매일' ? x.how : null) : h('span.lv.off', x.why || '쉬는 중'))), h('div.v', h('b', won(x.v))), I('go', 'go'))))));
+    by.forEach(([g, L]) => out.push(h('div.h', h('h2', GRP[g] || (by.length > 1 ? '그 밖' : '모으는 종목')), h('small', ((a) => `${a.length}종목 · 하루 ${won(add(a.filter(daily)))}${a.length < L.length ? ` (${L.length - a.length}종목 쉼)` : ''}`)(L.filter((x) => x.on)))), h('div.card.list', L.map((x) => h('button.li', { on: () => planSheet(x) }, tile(x.y), h('div', h('b', nameOf(x.y)), h('span', nameOf(x.y) === x.y ? null : h('span', x.y), x.on ? (x.how && x.how !== '매일' ? x.how : null) : h('span.lv.off', x.why || '쉬는 중'))), h('div.v', h('b', won(x.v))), I('go', 'go'))))));
     if (!P.rows.length) out.push(h('p.none', '종목별 내역은 채팅에서 보실 수 있습니다.'), go('채팅에서 보기', ASK.view('plan'), '매일모으기'));
     return out;
   };
   const planSheet = (x) => {
     let cur = x.v && !hide ? x.v.toLocaleString('ko-KR') : ''; const n = nameOf(x.y), kr = (DIR.get(x.y) || {}).cur === '₩', foot = h('div', { style: { display: 'flex', flexDirection: 'column', gap: '8px' } }), inp = h('input', { inputmode: 'numeric', 'aria-label': '새 금액', value: cur, placeholder: '0', autocomplete: 'off', maxlength: '9' }), wrap = pre([1000, 3000, 5000, 10000, 20000, 30000].map((v) => h('button.chip', { 'data-p': v, 'aria-pressed': 'false', on: () => { buzz(); cur = inp.value = v.toLocaleString('ko-KR'); inp.half = false; live(); } }, open(v))));
-    const live = () => { const v = amount(cur, 0), dot = /\./.test(cur), one = M.buy && M.buy.one, over = one > 0 && v > one, same = v === x.v, low = v > 0 && v < 1000, stop = !x.on && !x.day; wrap.querySelectorAll('[data-p]').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.p === v))); foot.replaceChildren(...[dot ? h('p.note', DOT) : null, low ? h('p.note', '1,000원부터 모을 수 있습니다.') : null, over ? h('p.note', `한 종목에 한 번 ${open(one)}까지 됩니다.`) : null, h('button.btn.m', { disabled: !!M.off || same || low || over || !v, on: () => send(ASK.plan(x.y, { u: 'w', v }), { plan: 1, text: `${n} 매일모으기 금액을 ${open(x.v)}에서 ${open(v)}으로 바꿉니다.` }) }, I('chat'), '채팅에서 바꾸기'), h('button.btn', { disabled: !!M.off, on: () => send(ASK.plan(x.y, stop ? 'on' : 'off'), { plan: 1, text: stop ? `${n} 매일모으기를 다시 시작합니다.` : `${n} 매일모으기를 멈춥니다.` }) }, stop ? '다시 모으기' : '이 종목 그만 모으기'), h('small', '채팅에서 한 번 더 확인하고 바뀝니다.')].filter(Boolean)); };
+    const live = () => { const v = amount(cur, 0), dot = /\./.test(cur), one = M.buy && M.buy.one, over = one > 0 && v > one, same = v === x.v, neu = !!x.fresh, low = v > 0 && v < 1000, stop = !x.on && !x.day; wrap.querySelectorAll('[data-p]').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.p === v))); foot.replaceChildren(...[dot ? h('p.note', DOT) : null, low ? h('p.note', '1,000원부터 모을 수 있습니다.') : null, over ? h('p.note', `한 종목에 한 번 ${open(one)}까지 됩니다.`) : null, h('button.btn.m', { disabled: !!M.off || same || low || over || !v, on: () => send(ASK.plan(x.y, { u: 'w', v }), { plan: 1, text: neu ? `${josa(n, '을', '를')} 한 번에 ${open(v)}씩 매일 모읍니다.` : `${n} 매일모으기 금액을 ${open(x.v)}에서 ${open(v)}으로 바꿉니다.` }) }, I('chat'), neu ? '채팅에서 시작하기' : '채팅에서 바꾸기'), neu ? null : h('button.btn', { disabled: !!M.off, on: () => send(ASK.plan(x.y, stop ? 'on' : 'off'), { plan: 1, text: stop ? `${n} 매일모으기를 다시 시작합니다.` : `${n} 매일모으기를 멈춥니다.` }) }, stop ? '다시 모으기' : '이 종목 그만 모으기'), h('small', neu ? '채팅에서 한 번 더 확인하고 시작합니다.' : '채팅에서 한 번 더 확인하고 바뀝니다.')].filter(Boolean)); };
     inp.oninput = (e) => { cur = typed(e, 0); live(); };
-    sheet(n + ' 매일모으기', [hd(tile(x.y), n, `${x.how} · 지금 ${won(x.v)}`), x.on ? null : h('p.note', x.day ? `${x.why}. 까닭이 풀리면 저절로 다시 모읍니다.` : x.why || '지금은 쉬고 있습니다.'), kr ? h('p', '국내 종목은 한 주씩 모읍니다. 주기와 수량은 채팅에서 바꾸실 수 있습니다.') : [h('p.q', '한 번에 모을 금액'), h('label.amt', inp, h('span', '원')), wrap]], kr ? [go('채팅에서 바꾸기', ASK.view('plan'), '매일모으기', '.m')] : [foot]); if (!kr) live();
+    sheet(n + ' 매일모으기', [hd(tile(x.y), n, x.fresh ? '아직 모으지 않는 종목입니다' : [x.how, '지금 ' + won(x.v)].filter(Boolean).join(' · ')), off(), x.on ? null : h('p.note', x.day ? `${x.why}. 까닭이 풀리면 저절로 다시 모읍니다.` : x.why || '지금은 쉬고 있습니다.'), kr ? h('p', '국내 종목은 한 주씩 모읍니다. 주기와 수량은 채팅에서 바꾸실 수 있습니다.') : [h('p.q', '한 번에 모을 금액'), h('label.amt', inp, h('span', '원')), wrap]], kr ? [go('채팅에서 바꾸기', ASK.view('plan'), '매일모으기', '.m')] : [foot]); if (!kr) live();
   };
   const packView = (K) => {
     if (!K) return [lack('줍줍 제안 값이 아직 실려 오지 않았습니다.', 'pack')];
-    if (!K.rows.length) return [h('div.card.pad', h('h2', '오늘은 줍줍 제안이 없습니다'), h('p', { style: { marginTop: '4px' } }, '줍줍 구간에 든 종목이 생기면 저녁에 알려 드립니다.'))];
+    if (!K.rows.length) return [h('div.card.pad', h('h2', mask(K.say) || '오늘은 줍줍 제안이 없습니다'), K.say ? null : h('p', { style: { marginTop: '4px' } }, '줍줍 구간에 든 종목이 생기면 저녁에 알려 드립니다.')), K.say ? go('채팅에서 보기', ASK.view('pack'), '줍줍 제안') : null];
     const all = K.rows, on = all.filter((x) => st.pq.has(x.y)), sum = on.some((x) => x.d === null) ? null : on.reduce((s, x) => s + x.d, 0), deep = all.filter((x) => x.z === 2), krw = sum !== null && K.won && K.usd ? sum * K.won / K.usd : null;
     const set = (l) => { buzz(); st.pq = new Set(l.map((x) => x.y)); keep(); };
     return [
