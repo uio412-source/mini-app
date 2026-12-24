@@ -1,0 +1,14 @@
+name: 소리 받아쓰기 검수
+on: {push: {branches: ["ai/claude/check-voice"]}}
+permissions: {contents: read}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: git fetch --depth 1 origin voice && git worktree add --detach "$RUNNER_TEMP/v" FETCH_HEAD
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q faster-whisper numpy && (command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg))
+      - run: python check.py "$RUNNER_TEMP/v"
