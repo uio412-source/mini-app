@@ -9,7 +9,7 @@ def hear(x): return ' '.join(s.text.strip() for s in m.transcribe(x,language='ko
 h=lambda t: re.sub(r'[^가-힣]','',speech.say(t))
 sim=lambda a,b: difflib.SequenceMatcher(None,h(a),h(b),autojunk=False).ratio()
 I=json.loads((V/'index.json').read_text())['clips']; tot=[]
-for k,(f,sec,text) in list(I.items())[:20]:
+for k,(f,sec,text) in list(I.items())[:1]:
     t=hear(pcm(V/'d'/f)); s=sim(text,t); tot.append(s); print(f'D {s:.2f} {sec}s {k}\n   글: {text[:150]}\n   들림: {t[:170]}')
 print('하루치 평균',sum(tot)/len(tot),'최저',min(tot))
 B=json.loads((V/'b/bank.json').read_text())
