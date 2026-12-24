@@ -45,6 +45,8 @@ jobs:
         id: daily
         run: python tools/voice/build.py --out "$RUNNER_TEMP/new" --old "$RUNNER_TEMP/old"
       - name: 숫자·이름 토막 소리 (목록이 바뀐 때만 새로 만듦)
+        id: bank
+        continue-on-error: true
         run: |
           mkdir -p "$RUNNER_TEMP/new/b"
           cp -a "$RUNNER_TEMP/old/b/." "$RUNNER_TEMP/new/b/" 2>/dev/null || true

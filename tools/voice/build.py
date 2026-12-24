@@ -30,7 +30,8 @@ def name_of(text, speed=SPEED):
 
 
 def record(text, path, speed=SPEED):
-    """글 하나 → mp3(모노). 앞뒤 빈 소리를 잘라 냄. 길이(초)를 돌려줌"""
+    """글 하나 → mp3(모노). 앞뒤 빈 소리를 잘라 냄. 길이(초)를 돌려줌.
+    짧은 말은 가끔 비거나 늘어지게 나와서, 음절 수에 맞는 길이가 나올 때까지 씨앗을 바꿔 다시 만듦"""
     global _tts
     import numpy as np
     if _tts is None:
@@ -38,12 +39,20 @@ def record(text, path, speed=SPEED):
         t = TTS()
         _tts = (t, t.get_voice_style(voice_name=VOICE))
     tts, style = _tts
-    wav, _ = tts.synthesize(text, voice_style=style, lang="ko", total_steps=STEPS, speed=speed, silence_duration=0.18)
-    x, rate = np.asarray(wav, dtype=np.float32).reshape(-1), tts.sample_rate
-    loud = np.flatnonzero(np.abs(x) > 0.008)
-    if not len(loud) or float(np.abs(x).max()) < 0.05:
-        raise RuntimeError("빈 소리: " + text)
-    x = x[max(0, loud[0] - int(rate * .015)):loud[-1] + int(rate * .03)]
+    syllables, x, rate = max(1, sum("가" <= c <= "힣" for c in text)), None, tts.sample_rate
+    for seed in range(8):
+        np.random.seed(seed)
+        wav, _ = tts.synthesize(text, voice_style=style, lang="ko", total_steps=STEPS, speed=speed, silence_duration=0.18)
+        y = np.asarray(wav, dtype=np.float32).reshape(-1)
+        loud = np.flatnonzero(np.abs(y) > 0.008)
+        if not len(loud) or float(np.abs(y).max()) < 0.05:
+            continue
+        y = y[max(0, loud[0] - int(rate * .015)):loud[-1] + int(rate * .03)]
+        if .07 * syllables < len(y) / rate < .3 * syllables + .45:
+            x = y
+            break
+    if x is None:
+        raise RuntimeError("소리가 제대로 안 나옴: " + text)
     x = x / max(1e-6, float(np.abs(x).max())) * 0.89
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(rate), "-ac", "1", "-i", "-", "-ac", "1", "-ar", "24000", "-b:a", "48k", str(path)],
                    input=x.astype("<f4").tobytes(), check=True)
@@ -103,7 +112,10 @@ def bank(folder, names):
     out = {}
     for key, text in speech.bank(names).items():
         f = name_of(text)
-        out[key] = [f, old[key][1]] if old.get(key, [""])[0] == f and (folder / f).exists() else [f, record(text, folder / f)]
+        try:
+            out[key] = [f, old[key][1]] if old.get(key, [""])[0] == f and (folder / f).exists() else [f, record(text, folder / f)]
+        except RuntimeError as e:      # 빠진 토막은 화면이 건너뛰고 읽음
+            print("::warning::", e)
     keep = {f for f, _ in out.values()}
     for f in folder.glob("*.mp3"):
         if f.name not in keep:
