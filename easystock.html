@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'sha256-lEcMbOnOs/QJSZjgj8KAF+5/4WtAkknyIBYpzY50ih0=' 'sha256-mKWXf/xF0MAageTv0ez5nTckgv1XyVAJJq4ZkW5olt4=' https://telegram.org;style-src 'unsafe-inline';connect-src 'self';img-src 'self' data:;base-uri 'none';form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'sha256-lEcMbOnOs/QJSZjgj8KAF+5/4WtAkknyIBYpzY50ih0=' 'sha256-77Rgj3/iO/iZh/fTmHjsjvHRRsIGrfQOAsb68tqQN34=' https://telegram.org;style-src 'unsafe-inline';connect-src 'self' https://raw.githubusercontent.com;img-src 'self' data:;base-uri 'none';form-action 'none'">
 <title>이지스탁</title>
 <style>/* 색과 모양은 Mr. Stocks(style.css)의 값을 그대로 씀. 밝은 모드가 기본, 어두움은 html.dark */
 :root{color-scheme:light;--bg:#eef2f8;--card:rgba(255,255,255,.92);--solid:#fff;--sub:#f4f6fa;--line:rgba(16,24,40,.10);--ink:#1c2330;--mut:#4b5565;--pri:#2456e8;--pri1:rgba(36,86,232,.11);--on:#fff;--dark:#1c2330;--ondark:#fff;
@@ -42,6 +42,9 @@ svg{display:block}
 .ib{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--solid);box-shadow:var(--sh1);transition:transform .15s}
 .ib:active{transform:scale(.94)}
 .ib .i{width:19px;height:19px}
+#vo[aria-pressed=true]{color:var(--pri)}
+#vo.wait{background:var(--pri);color:var(--on);animation:call 1.2s ease-in-out infinite alternate}
+@keyframes call{to{box-shadow:0 0 0 6px var(--pri1)}}
 #at{flex:none;display:flex;align-items:center;gap:6px;height:44px;padding:0 13px;border-radius:99px;border:1px solid var(--line);background:var(--solid);font-size:13px;font-weight:700;white-space:nowrap;box-shadow:var(--sh1)}
 #at::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--ok)}
 #at.old{color:var(--warn)}#at.old::before{background:#e39a1c}
@@ -248,7 +251,7 @@ const PRIVATE = (() => {
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>
 <body>
-<header id="top" hidden><div><h1></h1><button id="at" type="button"></button><button class="ib" id="eye" type="button" aria-pressed="false" aria-label="금액 가리기"></button></div></header>
+<header id="top" hidden><div><h1></h1><button id="at" type="button"></button><button class="ib" id="vo" type="button"></button><button class="ib" id="eye" type="button" aria-pressed="false" aria-label="금액 가리기"></button></div></header>
 <main id="main"></main>
 <nav id="nav" aria-label="메뉴" hidden></nav>
 <div id="over"></div>
@@ -443,19 +446,75 @@ const CHART = (() => {
   return { make, from };
 })();
 
-/* 브리핑 소리로 듣기: 휴대폰에 든 한국어 목소리(인터넷 목소리는 쓰지 않음: 글이 밖으로 나가지 않게). 목소리가 없는 기기에서는 버튼이 안 보임 */
+/* 목소리: 화면을 옮기면 지금 보이는 것을 요약해 읽음. 안드로이드 텔레그램 화면에는 speechSynthesis가 없어서 소리 파일을 씀.
+ * - 공개 화면(차트 · 증시 소식): tools/voice가 매시간 만들어 voice 브랜치에 올린 소리. 열쇠에 날짜가 들어 있어 화면과 다른 옛 소리는 틀지 않음
+ * - 내 돈 · 주문: 글을 밖으로 보내지 않음. 이 폴더의 voice/ 토막 소리('육백' '이십삼만' …)를 휴대폰 안에서 이어 붙임. 토막 목록은 tools/voice/speech.py의 bank() */
 const VOICE = (() => {
-  const S = window.speechSynthesis, U = window.SpeechSynthesisUtterance;
-  if (!S || !U) return { ready: () => Promise.resolve(false), say() {}, stop() {}, on: () => false };
-  const pick = () => { const all = S.getVoices().filter((v) => v.localService && /^ko/i.test(v.lang)); return all.find((v) => /yuna|유나|sora|소라|premium|enhanced/i.test(v.name)) || all[0] || null; };
-  const ready = () => new Promise((ok) => { if (pick()) return ok(true); let done = 0; const end = () => { if (!done && (pick() || Date.now() - t > 1500)) { done = 1; ok(!!pick()); } }, t = Date.now(); if (S.addEventListener) S.addEventListener('voiceschanged', end); setTimeout(end, 1600); });
-  let on = false, run = 0;
-  const stop = () => { run++; on = false; S.cancel(); };
-  const say = (lines, end) => {
-    stop(); const me = run, v = pick(); on = true;
-    lines.forEach((t, i) => { const u = new U(t.replace(/▲\s?/g, '플러스 ').replace(/▼\s?/g, '마이너스 ').replace(/%/g, '퍼센트').replace(/\$\s?([\d.,]+)/g, '$1달러').replace(/·/g, ', ')); u.lang = 'ko-KR'; if (v) u.voice = v; u.rate = 1.03; const fin = () => { if (me === run) { on = false; end(); } }; if (i === lines.length - 1) u.onend = fin; u.onerror = fin; S.speak(u); });
+  const RAW = 'https://raw.githubusercontent.com/uio412-source/mini-app/voice/', D = '영일이삼사오육칠팔구';
+  let on = true, ctx = null, run = 0, live = [], last = '', wait = 0, busy = false, face = null, seen = () => {}, paint = () => {}, held = false;
+  try { on = localStorage.getItem('easystock.voice') !== 'off'; } catch (e) { /* 저장이 막힌 곳에서는 켜진 채로 */ }
+  const kept = {}, once = (k, f) => (kept[k] = kept[k] || f().catch((e) => { delete kept[k]; throw e; }));
+  const file = (u, as) => fetch(u, { credentials: 'omit' }).then((r) => { if (!r.ok) throw new Error(u + ' ' + r.status); return r[as](); });
+
+  /* 숫자 → 토막 */
+  const word = (d) => (d === 1 ? '' : D[d]), tens = (n) => (n > 9 ? word(Math.floor(n / 10)) + '십' : '') + (n % 10 ? D[n % 10] : '');
+  const four = (g, s) => { const t = Math.floor(g / 1000), h = Math.floor(g / 100) % 10, r = g % 100, p = [t && word(t) + '천', h && word(h) + '백', r && tens(r)].filter(Boolean); p.push(p.pop() + s); return p; };
+  const count = (v) => { v = Math.round(Math.abs(v)); return v ? [[1e8, '억'], [1e4, '만'], [1, '']].flatMap(([u, s]) => { const g = Math.floor(v / u) % 1e4; return !g ? [] : g === 1 && s === '만' && v < 1e8 ? ['만'] : four(g, s); }) : ['영']; };
+  const about = (v) => count(Math.abs(v) >= 1e5 ? Math.round(v / 1000) * 1000 : v);      // 잔고: 10만 원부터는 천 원 단위로 짧게. 주문 금액에는 쓰지 말 것
+  const exact = (v, dec) => { const t = Math.abs(v).toFixed(dec).replace(/\.?0+$/, (z) => (z.includes('.') ? '' : z)).split('.'); const c = t[1] && t[1].replace(/0+$/, ''); return [...count(+t[0]), ...(c ? ['점', ...[...c].map((d) => D[d])] : [])]; };
+  const percent = (x, tail = '') => { const r = Math.round(Math.abs(x) * 10) / 10, i = Math.floor(r + 1e-9); return i < 100 ? [(i ? tens(i) : '영') + ' 점', D[Math.round((r - i) * 10)] + ' 퍼센트' + tail] : [...count(r), '퍼센트' + tail]; };
+  const rate = (x) => ['수익률', x < 0 ? '마이너스' : '플러스', ...percent(x, '예요')];
+  const level = (n) => (n > 0 ? ['줍줍레벨', ...count(Math.min(n, 1000)), ['평온한 자리예요', '조정 자리예요', '깊은 조정 자리예요', '줍줍권이에요'][(n > 399) + (n > 699) + (n > 899)]] : []);
+
+  const say = (b) => { if (busy !== b) { busy = b; seen(b); } };
+  const stop = () => { run++; clearTimeout(wait); held = false; live.forEach((s) => { try { s.stop(); } catch (e) { /* 이미 끝남 */ } }); if (live.length && face) face.play({ action: 'idle' }); live = []; say(false); paint(); };
+  const load = (u, cut) => once(u, async () => {
+    const b = await ctx.decodeAudioData(await file(u, 'arrayBuffer'));
+    if (!cut) return { b, from: 0, long: b.duration };
+    const x = b.getChannelData(0); let i = 0, j = x.length - 1;      // 토막끼리 붙게 앞뒤 빈 소리를 뺌
+    while (i < j && Math.abs(x[i]) < .004) i++;
+    while (j > i && Math.abs(x[j]) < .004) j--;
+    return { b, from: i / b.sampleRate, long: (j - i) / b.sampleRate + .03 };
+  });
+  const awake = async () => {      // 첫 화면은 손가락이 한 번 닿아야 소리가 나는 휴대폰이 있음
+    if (ctx.state === 'running') return;
+    ctx.resume().catch(() => {}); await new Promise((r) => setTimeout(r, 150)); if (ctx.state === 'running') return;
+    held = true; paint();
+    await new Promise((r) => { const f = () => { if (ctx.state === 'running') { ctx.removeEventListener('statechange', f); r(); } }; ctx.addEventListener('statechange', f); });
   };
-  return { ready, say, stop, on: () => on };
+  /* parts: 토막 이름. 배열이면 앞에서부터 있는 것 하나(종목 이름 → 기호 → '고른 종목') */
+  const speak = async (key, parts) => {
+    stop(); const me = run;
+    try {
+      ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+      const made = /^[vc]\|/.test(key) ? await once('daily', () => file(RAW + 'index.json', 'json')).then((j) => j.clips[key], () => null) : null;
+      let urls, line, rest = [];
+      if (made) { urls = [RAW + 'd/' + made[0]]; line = made[2]; } else {
+        if (/^[vc]\|/.test(key)) delete kept.daily;      // 다음에는 새로 만든 소리가 있는지 다시 물음
+        const B = await once('bank', () => file('voice/bank.json', 'json')), P = parts.map((p) => (Array.isArray(p) ? p.find((q) => B[q]) : p)).filter((p) => B[p]);
+        urls = P.map((p) => 'voice/' + B[p][0]); line = P.map((p) => p.replace('@', '')).join(' '); rest = P.map((p) => (/[요다]$|, $/.test(p) ? .3 : p[0] === '@' ? .12 : .015));
+      }
+      const clips = await Promise.all(urls.map((u) => load(u, !made))); if (me !== run) return; if (!clips.length) return say(false);
+      await awake(); if (me !== run) return; held = false; paint(); say(true);
+      let t = ctx.currentTime + .06; const t0 = t;
+      clips.forEach((c, i) => { const x = ctx.createBufferSource(); x.buffer = c.b; x.connect(ctx.destination); x.start(t, c.from, c.long); live.push(x); t += c.long + (rest[i] || 0); });
+      live[live.length - 1].onended = () => { if (me === run) { live = []; say(false); } };
+      if (face && face.el.isConnected) { face.play({ action: 'speak', line }); const k = (t - t0) / face.tl.duration; face.tl.forEach((x) => { x.t *= k; }); face.tl.duration = t - t0; face.end = face.t0 + t - t0; }
+    } catch (e) { console.warn('목소리', e); if (me === run) say(false); }
+  };
+  /* 같은 화면을 다시 그린 것이면 읽지 않음. 숫자를 치는 동안은 later만큼 기다림. parts가 없으면 읽을 것이 없는 화면 */
+  const tell = (key, parts, later = 60) => { if (!on || key === last) return; stop(); last = key; if (parts && parts.length) wait = setTimeout(() => speak(key, parts), later); };
+  for (const e of ['touchend', 'click']) document.addEventListener(e, () => { if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {}); }, true);
+  return {
+    tell, stop, now: (key, parts) => { last = key; speak(key, parts); }, on: () => busy, mark: (k) => { last = k || ''; },
+    face: (a) => { face = a; }, watch: (f) => { seen = f; },
+    button: (b, icon, first) => {
+      paint = () => { b.replaceChildren(icon(on)); b.classList.toggle('wait', held); b.setAttribute('aria-pressed', String(on)); b.setAttribute('aria-label', held ? '눌러서 듣기' : '화면 읽어 주기'); };
+      b.onclick = () => { if (held) return; on = !on; try { localStorage.setItem('easystock.voice', on ? 'on' : 'off'); } catch (e) { /* 이번만 */ } last = ''; on ? (paint(), first()) : stop(); };      // held: 기다리던 소리를 깨우는 누름. 끄기가 아님
+      paint();
+    },
+    n: { count, about, exact, percent, rate, level },
+  };
 })();
 
 /* 이지윤 사진 버전만(의존성 없음). 이지윤 시제품 0.2.0(jiyun/avatar/motion/jiyun-avatar.js)의 사진 버전만 옮긴 것.
@@ -628,13 +687,13 @@ const JIYUN_PHOTO="data:image/webp;base64,UklGRphbAABXRUJQVlA4WAoAAAAQAAAAfwEA3w
   const PATH = {
     home: 'M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z', pie: 'M12 3a9 9 0 1 0 9 9h-9z M15 3.5A9 9 0 0 1 20.500 9H15z', cart: 'M4 7h13 M13.500 3.500L17 7l-3.500 3.500 M20 17H7 M10.500 13.500L7 17l3.500 3.500', stack: 'M4 8l8-4 8 4-8 4z M4 12.500l8 4 8-4 M4 17l8 4 8-4', line: 'M4 4v16h16 M7.500 15l4-5 3 3 5-7',
     eye: 'M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z M12 9.200a2.800 2.800 0 1 0 0 5.600 2.800 2.800 0 0 0 0-5.600z', shut: 'M4 4l16 16 M9.500 5.800A9 9 0 0 1 12 5.500c6 0 9.500 6.500 9.500 6.500a17 17 0 0 1-3 3.700 M6 7.500A17 17 0 0 0 2.500 12S6 18.500 12 18.500a9 9 0 0 0 4-.9', go: 'M9 5l7 7-7 7', down: 'M5 9l7 7 7-7', ok: 'M5 12.500l4.500 4.500L19 7.500', find: 'M11 4.500a6.500 6.500 0 1 0 0 13 6.500 6.500 0 0 0 0-13z M16 16l4 4', x: 'M6 6l12 12 M18 6L6 18',
-    say: 'M4 9.500v5h3.500L12 18V6L7.500 9.500z M15.500 9a4.500 4.500 0 0 1 0 6 M18 6.500a8 8 0 0 1 0 11', stop: 'M7 7h10v10H7z', coin: 'M12 3.500a8.500 8.500 0 1 0 0 17 8.500 8.500 0 0 0 0-17z M8.500 9h7 M12 9v7', bell: 'M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 1.500h-15z M10 20.500h4', cash: 'M3 7h18v10H3z M12 9.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5z M6 12h.01 M18 12h.01', bank: 'M4 9.500l8-5 8 5z M6 12.500v5 M10 12.500v5 M14 12.500v5 M18 12.500v5 M4 20h16', doc: 'M6 3.500h8l4 4v13H6z M9 12h6 M9 16h6', gear: 'M12 8.500a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7z M12 3v2.500 M12 18.500V21 M3 12h2.500 M18.500 12H21 M5.600 5.600l1.800 1.800 M16.600 16.600l1.800 1.800 M5.600 18.400l1.800-1.800 M16.600 7.400l1.800-1.800', chat: 'M4 5h16v11.500H9.500L5 20.500v-4H4z', again: 'M19.500 12a7.500 7.500 0 1 1-2.200-5.300L19.500 9 M19.500 4.500V9H15', play: 'M8 5.500l11 6.500-11 6.500z',
+    say: 'M4 9.500v5h3.500L12 18V6L7.500 9.500z M15.500 9a4.500 4.500 0 0 1 0 6 M18 6.500a8 8 0 0 1 0 11', mute: 'M4 9.500v5h3.500L12 18V6L7.500 9.500z M16 9.500l5 5 M21 9.500l-5 5', stop: 'M7 7h10v10H7z', coin: 'M12 3.500a8.500 8.500 0 1 0 0 17 8.500 8.500 0 0 0 0-17z M8.500 9h7 M12 9v7', bell: 'M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 1.500h-15z M10 20.500h4', cash: 'M3 7h18v10H3z M12 9.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5z M6 12h.01 M18 12h.01', bank: 'M4 9.500l8-5 8 5z M6 12.500v5 M10 12.500v5 M14 12.500v5 M18 12.500v5 M4 20h16', doc: 'M6 3.500h8l4 4v13H6z M9 12h6 M9 16h6', gear: 'M12 8.500a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7z M12 3v2.500 M12 18.500V21 M3 12h2.500 M18.500 12H21 M5.600 5.600l1.800 1.800 M16.600 16.600l1.800 1.800 M5.600 18.400l1.800-1.800 M16.600 7.400l1.800-1.800', chat: 'M4 5h16v11.500H9.500L5 20.500v-4H4z', again: 'M19.500 12a7.500 7.500 0 1 1-2.200-5.300L19.500 9 M19.500 4.500V9H15', play: 'M8 5.500l11 6.500-11 6.500z',
   };
   const I = (k, c = '') => svg('svg', { class: 'i ' + c, viewBox: '0 0 24 24', 'aria-hidden': 'true' }, ...PATH[k].split(' M').map((d, i) => svg('path', { d: (i ? 'M' : '') + d })));
   const spark = (a, w, hgt) => { const lo = Math.min(...a), hi = Math.max(...a), pt = a.map((v, i) => `${(i / (a.length - 1) * (w - 2) + 1).toFixed(1)},${(hgt - 2 - (v - lo) / (hi - lo || 1) * (hgt - 4)).toFixed(1)}`).join(' '); return svg('svg', { class: a[a.length - 1] >= a[0] ? 'up' : 'dn', width: w, height: hgt, viewBox: `0 0 ${w} ${hgt}`, 'aria-hidden': 'true', style: 'flex:none' }, svg('polyline', { points: pt, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' })); };
 
   /* ── 상태 ── */
-  let D, M, DIR, tab, hide = false, talk = false, sheetEnd = null, plot = null;
+  let D, M, DIR, tab, hide = false, sheetEnd = null, plot = null;
   const st = { acc: 0, por: null, flt: 'all', sort: 'v', side: 'b', grp: 'all', q: '', pick: new Set(), pq: new Set(), plan: 'p', mk: 'c', asset: null, days: 365 };
   const GRP = { core: 'Main Strategy', core7: 'Core7', stocks: '21S' }, ZONE = ['', '옅은 구간', '짙은 구간'], OF = Object.fromEntries(Object.entries(GRP).map(([k, v]) => [v, k]));
 
@@ -680,7 +739,7 @@ const JIYUN_PHOTO="data:image/webp;base64,UklGRphbAABXRUJQVlA4WAoAAAAQAAAAfwEA3w
   let tt; const toast = (t) => { const o = $('#toast'); if (o) o.remove(); clearTimeout(tt); const e = h('div#toast', { role: 'status' }, t); document.body.append(e); tt = setTimeout(() => e.remove(), 3200); };
 
   /* ── 아래에서 올라오는 창 ── */
-  const closeSheet = () => { const o = $('#over'); if (!o.firstChild) return; o.replaceChildren(); document.body.style.overflow = ''; if (can('6.1')) W.BackButton.hide(); const f = sheetEnd; sheetEnd = null; if (f && f.isConnected) f.focus({ preventScroll: true }); };
+  const closeSheet = () => { const o = $('#over'); if (!o.firstChild) return; o.replaceChildren(); VOICE.stop(); VOICE.mark((TELL.tab() || [])[0]); document.body.style.overflow = ''; if (can('6.1')) W.BackButton.hide(); const f = sheetEnd; sheetEnd = null; if (f && f.isConnected) f.focus({ preventScroll: true }); };
   const sheet = (label, body, foot) => {
     const from = $('#sheet') ? sheetEnd : document.activeElement, box = h('div.b', body);
     const s = h('div#sheet', { role: 'dialog', 'aria-modal': 'true', 'aria-label': label, tabindex: '-1' }, h('div.g'), box, foot ? h('div.f', foot) : null);
@@ -717,8 +776,8 @@ const JIYUN_PHOTO="data:image/webp;base64,UklGRphbAABXRUJQVlA4WAoAAAAQAAAAfwEA3w
   const amount = (v, dec) => (!dec && String(v).includes('.') ? 0 : +String(v).replace(/,/g, '') || 0), DOT = '쉼표나 소수점 없이 숫자만 적어 주세요.';
   const keep = (box) => { const c = [...document.querySelectorAll('main .chips')].map((e) => e.scrollLeft); draw(box); document.querySelectorAll('main .chips').forEach((e, i) => { e.scrollLeft = c[i] || 0; }); };
 
-  /* ── 브리핑: 소리로 들을 글도 여기서 지음 ── */
-  const hits = () => [...DIR.values()].filter((x) => x.z > 0 && x.v), names = (l, n = 3) => l.slice(0, n).map((x) => x.n).join(', ') + (l.length > n ? ` 등 ${l.length}종목` : '');
+  /* ── 브리핑 ── */
+  const hits = () => [...DIR.values()].filter((x) => x.z > 0 && x.v);
   const calm = (o) => !o.ask && (o.g ? o.g[2] == null || o.g[3] == null || (o.g[0] >= o.g[2] && o.g[0] <= o.g[3]) : /그대로|이대로|없습니다|없어요/.test(o.say || ''));       // 손댈 것이 없는 줄
   const todo = () => {
     if (M && M.off) return { t: '지금은 주문이 멈춰 있습니다', p: M.off, b: '채팅에서 확인하기', f: () => send(ASK.view('menu'), '메뉴') };
@@ -728,22 +787,62 @@ const JIYUN_PHOTO="data:image/webp;base64,UklGRphbAABXRUJQVlA4WAoAAAAQAAAAfwEA3w
     if (M && !(M.pack && M.ops)) return { t: '오늘 할 일을 아직 받지 못했습니다', p: '', b: '지금 값 받기', f: () => send(ASK.fresh('home'), '지금 값으로 다시 열기'), no: 1 };
     return { t: '오늘은 하실 일이 없습니다', p: M && M.plan && M.plan.next ? `${M.plan.next}에 매일모으기가 저절로 나갑니다.` : '' };
   };
-  const brief = () => {
-    const a = D.acc.find((x) => x.pnl !== null && x.cost), z = hits(), T = todo(), out = D.say ? [mask(D.say[1])] : [];
-    if (D.total !== null && !hide && !(D.say && /총자산/.test(D.say[1]))) out.push(`총자산은 ${open(D.total)}입니다.`);
-    if (a) out.push(`${a.label} 보유 주식의 수익률은 ${pct(a.pnl / a.cost * 100)}입니다.`);
-    if (z.length) out.push(`가진 종목 가운데 줍줍 구간에 든 것은 ${names(z)}입니다.`);
-    if (M && M.plan && M.plan.done) out.push(`매일모으기는 ${mask(M.plan.done)}.`);
-    if (M && !T.no) out.push(mask(T.t + '. ' + (T.p || '')));
-    return out;
-  };
   const briefCard = () => {
     const text = D.say ? mask(D.say[1]) : null; if (!text) return null;
     const p = h('p', text), face = h('div#face', { 'aria-hidden': 'true' }), foot = h('div');
     const av = new Jiyun.Avatar(face, { photo: JIYUN_PHOTO }), play = (a, t) => av.play({ action: a, line: t }); play(D.say[0], text);
-    VOICE.ready().then((ok) => { if (!ok) return; const b = h('button', { on: () => { if (VOICE.on()) { VOICE.stop(); talk = false; label(); return play('idle', ''); } const L = brief(); talk = true; label(); play('speak', L.join(' ')); VOICE.say(L, () => { talk = false; label(); play('idle', ''); }); } }), label = () => b.replaceChildren(I(talk ? 'stop' : 'say'), talk ? '그만 듣기' : '브리핑 듣기'); label(); foot.append(b); });
+    const b = h('button', { on: () => { if (VOICE.on()) return VOICE.stop(); const t = TELL.tab(); if (t && t[1]) VOICE.now(t[0], t[1]); } }), label = (x) => b.replaceChildren(I(x ? 'stop' : 'say'), x ? '그만 듣기' : '브리핑 듣기'); label(VOICE.on()); VOICE.watch(label); VOICE.face(av); foot.append(b);
     return h('div#brief.card', face, h('div', p, foot));
   };
+
+  /* ── 목소리로 읽을 것 ── 화면에 보이는 값만. 가린 금액은 소리로도 말하지 않음. 토막 이름은 tools/voice/speech.py의 PHRASES */
+  const TELL = (() => {
+    const { count, about, exact, percent, rate, level } = VOICE.n, nm = (y, n) => ['@' + (n || nameOf(y)), '@' + y, '고른 종목'], jj = (n) => (n > 60 ? [...count(n), '종목'] : [n + '종목']), zone = (z) => (z ? [z === 2 ? '짙은 줍줍 구간이에요' : '옅은 줍줍 구간이에요'] : []);
+    const cash = (v) => (hide || v === null || v === undefined ? [] : about(v)), dollar = (v) => exact(v, 2);
+    const home = () => {
+      const a = D.acc.filter((x) => x.cost && x.pnl !== null), cost = a.reduce((s, x) => s + x.cost, 0), pnl = a.reduce((s, x) => s + x.pnl, 0), z = hits().slice(0, 3), T = todo(), out = [];
+      if (D.total !== null && !hide) out.push('지금 총자산은', ...about(D.total), '원이에요');
+      if (cost) out.push('보유 주식', ...rate(pnl / cost * 100));
+      if (z.length) out.push('가진 종목 가운데 줍줍 구간은', ...z.map((x) => ['@' + x.n, '@' + x.y]), ...(hits().length > 3 ? ['등', ...jj(hits().length)] : []), '이에요');
+      if (M && M.off) out.push('지금은 주문이 멈춰 있어요'); else if (M && M.pack && M.pack.rows.length) out.push('줍줍 제안이', ...jj(M.pack.n), '기다리고 있어요'); else if (M && T.b && !T.no) out.push('운용현황에서 확인할 것이 있어요'); else if (M && !T.no) out.push('오늘은 하실 일이 없어요');
+      return ['home', out];
+    };
+    const bal = () => {
+      const A = D.acc[st.acc] || D.acc[0]; if (!A) return ['bal'];
+      const g = st.por === null ? null : A.por[st.por], l = g ? A.items.filter((x) => x.por === g.k) : null, v = l ? l.reduce((s, x) => s + x.v, 0) : A.total, c = l ? l.reduce((s, x) => s + (x.c || 0), 0) : A.cost, w = l ? l.reduce((s, x) => s + (x.w || 0), 0) : A.pnl;
+      const whose = g ? [['@' + g.name, '@' + g.short, '지금']] : [['@' + A.label, '지금'], ...(A.park || /전체|통장/.test(A.label) ? [] : ['계좌'])];
+      return [`bal|${A.label}|${st.por}`, [...whose, ...(cash(v).length ? [...cash(v), '원이에요'] : []), ...(c && w !== null ? [...(hide ? [] : [w < 0 ? '손실은' : '수익은', ...about(w), '원, ']), ...rate(w / c * 100)] : [])]];
+    };
+    const ord = () => { const l = [...st.pick], s = st.side; return [`ord|${s}|${l}`, M.off ? ['지금은 주문이 멈춰 있어요'] : l.length ? [nm(l[l.length - 1]), ...(l.length > 1 ? jj(l.length) : []), '골랐어요'] : [s === 'b' ? '살 종목을 골라 주세요' : '팔 종목을 골라 주세요']]; };
+    const plan = () => {
+      const P = M.plan, K = M.pack;
+      if (st.plan === 'k') { if (!K) return ['pack']; if (!K.rows.length) return ['pack|0', ['오늘은 줍줍 제안이 없어요']]; const on = K.rows.filter((x) => st.pq.has(x.y)), sum = on.some((x) => x.d === null) ? null : on.reduce((s, x) => s + x.d, 0); return [`pack|${on.map((x) => x.y)}`, on.length ? ['줍줍 제안', ...jj(on.length), ...(sum && !hide ? ['모두', ...dollar(sum), '달러예요'] : []), '누르셔야만 삽니다'] : null, 700]; }
+      return P ? ['plan', hide || P.sum === null ? ['매일모으기', ...jj(P.rows.filter((x) => x.on).length || 1)] : ['매일모으기는 하루에', ...about(P.sum), '원이에요']] : ['plan'];
+    };
+    /* 주문서로 넘어가기 직전의 문장. 반올림하지 않고, 화면의 글과 같은 뜻으로만 */
+    const order = ({ side, list, o, v, trig, usd: us, stop, warned }) => {
+      const one = list.length === 1, who = one ? [nm(list[0])] : jj(list.length), buy = side === 'b', whole = o.u === 'all' || o.u === 'half', key = `do|${side}|${list}|${o.u}|${v}|${o.w}|${trig}|${stop}`;
+      if (!o.u || (!whole && !v)) return VOICE.tell(`do|${side}|${list}|?`, [...who, buy ? '얼마나 살지 정해 주세요' : '얼마나 팔지 정해 주세요']);
+      if (stop) return o.w === 'p' && !(trig > 0) ? VOICE.tell(key) : VOICE.tell(key, ['이대로는 주문할 수 없어요. 화면의 안내를 봐 주세요'], 1500);
+      const at = o.w === 'h' ? ['장이 열리고 한 시간 뒤에'] : o.w === 'p' ? [...(us ? [...dollar(trig), '달러'] : [...count(trig), '원']), buy ? '이하가 되면' : '이상이 되면'] : [];
+      const size = whole ? [] : [...(one ? [] : ['각각']), ...(o.u === 'w' ? [...count(v), '원어치'] : o.u === 'd' ? [...dollar(v), '달러어치'] : [...count(v), '주'])];
+      VOICE.tell(key, [...who, ...at, ...size, whole ? (o.u === 'all' ? '모두 팝니다' : '절반을 팝니다') : buy ? '삽니다' : '팝니다', ...(!buy && one && DIR.get(list[0]).r < 0 ? ['지금 손실인 종목이에요'] : warned ? ['화면의 안내도 확인해 주세요'] : []), '맞으면 주문서 보기를 눌러 주세요'], 900);
+    };
+    return {
+      tab: () => (D.chart ? null : { home, bal, ord, plan }[tab] || (() => null))(),      // 시장은 자료를 읽은 뒤 chart()와 news()가 읽음
+      order,
+      stock: (o, x) => VOICE.tell('s|' + o.y, [['@' + o.n, '@' + o.y, '지금'], ...(x && cash(x.v).length ? [...cash(x.v), '원이에요'] : []), ...(x && x.r !== null ? rate(x.r) : []), ...(x && x.lv ? level(x.lv) : []), ...zone(x ? x.z : o.z)]),
+      save: (x) => VOICE.tell('p|' + x.y, [nm(x.y), '매일모으기', ...(!x.on ? ['지금은 쉬고 있어요'] : hide || !x.v ? [] : ['한 번에', ...count(x.v), '원씩 모으고 있어요'])]),
+      ops: (o) => VOICE.tell('o|' + o.id, o.g ? ['주식 비중은', ...count(o.g[0]), '퍼센트', '목표는', ...count(o.g[1]), '퍼센트예요'] : null),
+      split: () => VOICE.tell('split', M.split.filter((s) => s.b).flatMap((s) => ['스플릿', ...count(s.b), '차수 가운데', ...count(s.a || 0), '차수를 갖고 있어요'])),
+      hung: () => VOICE.tell('hung', M.hung.length ? ['걸린 주문이', ...(M.hung.length > 20 ? [...count(M.hung.length), '건'] : [M.hung.length + '건']), '있어요'] : ['걸린 주문이 없어요']),
+      cash: (b) => VOICE.tell('cash', b && !hide ? ['지금 쓸 수 있는 돈은', ...(b.won === null ? [] : [...about(b.won), '원, ']), ...(b.usd === null ? [] : [...count(b.usd), '달러예요'])] : null),
+      park: (p) => VOICE.tell('park', hide ? null : ['파킹통장에', ...about(p.total), '원이에요']),
+      chart: (name, date, c, lv, z, id) => { const x = c.length > 1 ? (c[c.length - 1] / c[c.length - 2] - 1) * 100 : null; VOICE.tell(`c|${name}|${date}`, [['@' + name, '@' + id, '지금'], ...(x === null ? [] : ['전날보다', ...percent(x), x < 0 ? '내렸어요' : '올랐어요']), ...level(lv), ...zone(z)]); },
+      /* 소식은 옆으로 넘긴 카드를 읽음 */
+      news: (rail, V) => { const read = () => { const w = rail.firstChild ? rail.firstChild.offsetWidth + 10 : 1, v = V[Math.max(0, Math.min(V.length - 1, Math.round(rail.scrollLeft / w)))]; if (v && rail.isConnected) VOICE.tell('v|' + v.id, ['이 요약은 아직 목소리를 만들고 있어요']); }; let t = 0; rail.addEventListener('scroll', () => { clearTimeout(t); t = setTimeout(read, 260); }, { passive: true }); read(); },
+    };
+  })();
 
   /* ── 홈 ── */
   const home = () => {
@@ -767,12 +866,12 @@ const JIYUN_PHOTO="data:image/webp;base64,UklGRphbAABXRUJQVlA4WAoAAAAQAAAAfwEA3w
   const opsSheet = (o) => {
     const box = [hd(null, o.n, '운용현황 분석'), h('p.sum', mask(o.say)), o.why ? h('div.box', h('small', '근거'), h('p', mask(o.why))) : null];
     if (o.g) { const [now, goal, lo, hi] = o.g; box.push(h('div.box', h('div.sp', h('span', '주식 비중'), h('b', `${now}%`)), h('div.gauge', { style: { background: lo != null && hi != null ? `linear-gradient(90deg,var(--line) ${lo}%,var(--ok) ${lo}%,var(--ok) ${hi}%,var(--line) ${hi}%)` : 'var(--line)' } }, h('i', { style: { left: `${Math.max(2, Math.min(98, now))}%` } })), h('div.ends', h('span', '0%'), h('span', `목표 ${goal}%`), h('span', '100%')))); }
-    sheet(o.n, box, [o.ask ? go('제안 보기', o.ask, o.n + ' 제안', '.m') : null, go('채팅에서 자세히', ASK.view(o.id), o.n + ' 분석')]);
+    sheet(o.n, box, [o.ask ? go('제안 보기', o.ask, o.n + ' 제안', '.m') : null, go('채팅에서 자세히', ASK.view(o.id), o.n + ' 분석')]); TELL.ops(o);
   };
-  const splitSheet = () => sheet('USDT 스플릿', [hd(null, 'USDT 스플릿', '정해 둔 간격으로 사고팝니다'), M.split.map((s) => h('div.box', h('div.sp', h('b', s.n), h('span.lv' + (s.on ? '.ok' : '.off'), s.on ? '켜짐' : '멈춤')), h('div.meta', { style: { margin: '6px 0 10px' } }, h('span', '지금 ', h('b', s.p)), h('span', '누적 수익 ', h('b', hide ? '•••' : s.w))), s.b ? [h('div.bar', Array.from({ length: Math.min(s.b, 20) }, (_, i) => h('i', { style: { flex: 1, background: i < s.a ? 'var(--pri)' : 'var(--line)' } }))), h('small', `${s.b}차수 가운데 ${s.a}차수를 갖고 있습니다.`)] : null)), M.split.length ? null : h('p.none', '돌고 있는 스플릿이 없습니다.')], [go('채팅에서 바꾸기', ASK.view('split'), 'USDT 스플릿', '.m')]);
-  const hungSheet = () => sheet('걸린 주문', [hd(null, '걸린 주문', '아직 사거나 팔지 않은 주문입니다'), M.hung.length ? h('div.card.list', M.hung.map(([n, s, a, c]) => h('div.li', h('div', h('b', `${n} ${s}`), h('p', c)), h('div.v', h('b', mask(a)))))) : h('p.none', '걸린 주문이 없습니다.')], [go(M.hung.length ? '채팅에서 취소하거나 고치기' : '채팅에서 다시 확인', ASK.view('hung'), '걸린 주문', '.m')]);
-  const cashSheet = () => { const b = M.buy, c = D.acc.filter((x) => x.cash !== null); sheet('예수금', [hd(null, '예수금', '지금 주문에 쓸 수 있는 돈'), b ? h('div.st', { style: { gridTemplateColumns: '1fr 1fr' } }, h('div', h('small', '원'), h('b', won(b.won))), h('div', h('small', '달러'), h('b', b.usd === null ? '–' : hide ? '•••' : usd(b.usd)))) : null, c.length ? h('div.card.list', c.map((x) => h('div.li', h('div', h('b', x.label)), h('div.v', h('b', won(x.cash)))))) : null, M.plan && M.plan.enough ? h('p.note', { style: { background: 'var(--ok1)', color: 'var(--ok)' } }, `모으기에 쓸 달러는 ${M.plan.enough} 넉넉합니다.`) : null], [go('채팅에서 환전 안내 보기', ASK.view('cash'), '예수금과 환전', '.m')]); };
-  const parkSheet = () => { const p = D.acc.find((x) => x.park); sheet('파킹통장', [hd(null, '파킹통장', won(p.total)), parkList(p)], [go('채팅에서 금액 고치기', ASK.view('park'), '파킹통장', '.m')]); };
+  const splitSheet = () => { sheet('USDT 스플릿', [hd(null, 'USDT 스플릿', '정해 둔 간격으로 사고팝니다'), M.split.map((s) => h('div.box', h('div.sp', h('b', s.n), h('span.lv' + (s.on ? '.ok' : '.off'), s.on ? '켜짐' : '멈춤')), h('div.meta', { style: { margin: '6px 0 10px' } }, h('span', '지금 ', h('b', s.p)), h('span', '누적 수익 ', h('b', hide ? '•••' : s.w))), s.b ? [h('div.bar', Array.from({ length: Math.min(s.b, 20) }, (_, i) => h('i', { style: { flex: 1, background: i < s.a ? 'var(--pri)' : 'var(--line)' } }))), h('small', `${s.b}차수 가운데 ${s.a}차수를 갖고 있습니다.`)] : null)), M.split.length ? null : h('p.none', '돌고 있는 스플릿이 없습니다.')], [go('채팅에서 바꾸기', ASK.view('split'), 'USDT 스플릿', '.m')]); TELL.split(); };
+  const hungSheet = () => { sheet('걸린 주문', [hd(null, '걸린 주문', '아직 사거나 팔지 않은 주문입니다'), M.hung.length ? h('div.card.list', M.hung.map(([n, s, a, c]) => h('div.li', h('div', h('b', `${n} ${s}`), h('p', c)), h('div.v', h('b', mask(a)))))) : h('p.none', '걸린 주문이 없습니다.')], [go(M.hung.length ? '채팅에서 취소하거나 고치기' : '채팅에서 다시 확인', ASK.view('hung'), '걸린 주문', '.m')]); TELL.hung(); };
+  const cashSheet = () => { const b = M.buy, c = D.acc.filter((x) => x.cash !== null); sheet('예수금', [hd(null, '예수금', '지금 주문에 쓸 수 있는 돈'), b ? h('div.st', { style: { gridTemplateColumns: '1fr 1fr' } }, h('div', h('small', '원'), h('b', won(b.won))), h('div', h('small', '달러'), h('b', b.usd === null ? '–' : hide ? '•••' : usd(b.usd)))) : null, c.length ? h('div.card.list', c.map((x) => h('div.li', h('div', h('b', x.label)), h('div.v', h('b', won(x.cash)))))) : null, M.plan && M.plan.enough ? h('p.note', { style: { background: 'var(--ok1)', color: 'var(--ok)' } }, `모으기에 쓸 달러는 ${M.plan.enough} 넉넉합니다.`) : null], [go('채팅에서 환전 안내 보기', ASK.view('cash'), '예수금과 환전', '.m')]); TELL.cash(b); };
+  const parkSheet = () => { const p = D.acc.find((x) => x.park); sheet('파킹통장', [hd(null, '파킹통장', won(p.total)), parkList(p)], [go('채팅에서 금액 고치기', ASK.view('park'), '파킹통장', '.m')]); TELL.park(p); };
   const parkList = (p) => h('div.card.list', p.park.map((x) => h('div.li', h('div', h('b', x.n), h('span', x.r && parseFloat(x.r) ? `연 ${x.r}${/%/.test(x.r) ? '' : '%'}` : '')), h('div.v', h('b', won(x.v)), x.y === null ? null : h('span', { class: cls(x.y) }, `이자 ${pct(x.y, 2)}`)))));
   const setSheet = () => { const s = M.set, row = (t, v) => h('div.li', h('div', h('b', t)), h('div.v', h('b', v || '꺼짐'))); sheet('설정', [hd(null, '설정', '시각은 채팅에서 바꿉니다'), h('div.card.list', row('아침 브리핑', s.morning), row('저녁 브리핑', s.evening), row('줍줍 제안', s.pack)), h('button.btn', { on: () => send(ASK.quiet(!s.quiet), s.quiet ? '조용히 풀기' : '오늘은 조용히') }, I('bell'), s.quiet ? '알림 다시 받기' : '오늘은 조용히 하기')], [go('채팅에서 설정 열기', ASK.view('set'), '설정', '.m', 'gear')]); };
 
@@ -800,7 +899,7 @@ const JIYUN_PHOTO="data:image/webp;base64,UklGRphbAABXRUJQVlA4WAoAAAAQAAAAfwEA3w
 
   const gauge = (lv, z) => h('div.box', h('div.sp', h('span', '줍줍LV'), h('span', { style: { display: 'flex', gap: '7px', alignItems: 'center' } }, z ? pill(z) : null, h('b' + (lv >= 900 || z ? '.pk' : ''), lv))), h('div.gauge', { role: 'img', 'aria-label': `줍줍LV ${lv}, 1000에 가까울수록 많이 내려온 자리` }, h('i', { style: { left: `${Math.max(2, Math.min(98, lv / 10))}%` } })), h('div.ends', h('span', '평소'), h('span', '많이 내려옴')));
   const stock = (y, x) => {
-    const o = DIR.get(y) || { y, n: y, g: '' }; x = x || o.it;
+    const o = DIR.get(y) || { y, n: y, g: '' }; x = x || o.it; TELL.stock(o, x);
     const b = [hd(tile(y), o.n, [y, GRP[o.g], price(o)].filter((t, i, a) => t && !(i === 0 && t === o.n && a.length > 1 && false)).join(' · '))];
     if (x) {
       b.push(h('div', h('div.big', won(x.v)), h('div.meta', x.r === null ? null : h('span', '수익률 ', rate(x.r, 'b')), h('span', '환율 포함 ', x.fx === null ? h('b', '확인 불가') : rate(x.fx, 'b')), x.w === null ? null : h('span', '수익금 ', gain(x.w)))));
@@ -818,7 +917,7 @@ const JIYUN_PHOTO="data:image/webp;base64,UklGRphbAABXRUJQVlA4WAoAAAAQAAAAfwEA3w
   const sideList = () => { const l = [...DIR.values()]; return st.side === 's' ? l.filter(sellable).sort((a, b) => b.v - a.v) : M.sy ? M.sy.map((x) => DIR.get(x.y)) : l.filter(tradable); };
   const match = (x, q) => (x.n + ' ' + x.y + ' ' + (x.e || '')).toLowerCase().replace(/\s/g, '').includes(q);
   const cart = () => { const o = $('#cart'), l = [...st.pick]; if (o) o.remove(); if (tab !== 'ord' || !l.length) return; $('main').append(h('div#cart', { style: o ? { animation: 'none' } : {} }, h('b', l.length === 1 ? nameOf(l[0]) : `${l.length}종목`), h('button', { on: () => { st.pick.clear(); keep(); } }, '비우기'), h('button', { on: () => order(st.side, l) }, '금액 정하기'))); };
-  const pickRow = (x, extra) => h('button.li', { role: 'checkbox', 'aria-checked': String(st.pick.has(x.y)), disabled: !!M.off, on: (e) => { buzz(); const on = !st.pick.has(x.y); if (on && st.pick.size >= 60) return toast('한 번에 60종목까지 고를 수 있습니다.'); on ? st.pick.add(x.y) : st.pick.delete(x.y); if (extra && on && !DIR.has(x.y)) DIR.set(x.y, x); e.currentTarget.setAttribute('aria-checked', String(on)); cart(); } }, tile(x.y), h('div', h('b', x.n), h('span', x.n === x.y ? null : h('span', x.y), pill(x.z, x.it && x.it.lv))), st.side === 's' ? h('div.v', h('b', won(x.v)), h('span', rate(x.r))) : h('div.v', h('b', price(x)), x.v ? h('span', '보유 ' + won(x.v)) : null), h('span.ck', I('ok')));
+  const pickRow = (x, extra) => h('button.li', { role: 'checkbox', 'aria-checked': String(st.pick.has(x.y)), disabled: !!M.off, on: (e) => { buzz(); const on = !st.pick.has(x.y); if (on && st.pick.size >= 60) return toast('한 번에 60종목까지 고를 수 있습니다.'); on ? st.pick.add(x.y) : st.pick.delete(x.y); if (extra && on && !DIR.has(x.y)) DIR.set(x.y, x); e.currentTarget.setAttribute('aria-checked', String(on)); cart(); VOICE.tell(...TELL.tab()); } }, tile(x.y), h('div', h('b', x.n), h('span', x.n === x.y ? null : h('span', x.y), pill(x.z, x.it && x.it.lv))), st.side === 's' ? h('div.v', h('b', won(x.v)), h('span', rate(x.r))) : h('div.v', h('b', price(x)), x.v ? h('span', '보유 ' + won(x.v)) : null), h('span.ck', I('ok')));
   const ord = () => {
     const list = sideList(), body = h('div', { style: { display: 'flex', flexDirection: 'column', gap: '12px' } }), inp = h('input', { type: 'search', placeholder: st.side === 'b' ? '종목 이름이나 기호로 찾기' : '가진 종목에서 찾기', 'aria-label': '종목 찾기', value: st.q, autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', enterkeyhint: 'search' });
     const fill = () => {
@@ -856,6 +955,7 @@ const JIYUN_PHOTO="data:image/webp;base64,UklGRphbAABXRUJQVlA4WAoAAAAQAAAAfwEA3w
       const ask = () => { const s = whole ? o.u : { u: o.u, v }, w = o.w === 'p' ? { k: side === 'b' ? 'l' : 'g', v: trig } : o.w; return one ? ASK.one(side, list[0], s, w) : ASK.many(side, list, s, M.ls, M.sy || []); };
       foot.replaceChildren(...[h('p.sum', { 'aria-live': 'polite' }, text), ...warn.map((t) => h('p.note', t)), h('button.btn.m', { disabled: !!stop, on: () => { let a = ''; try { a = ask(); } catch (e) { return toast('금액을 다시 확인해 주세요.'); } send(a, { side, list, text }); } }, I('doc'), '채팅에서 주문서 보기'), h('small', HOW() || '아직 주문이 나가지 않습니다. 채팅에서 한 번 더 확인합니다.')].filter(Boolean));
       body.querySelectorAll('[data-p]').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.p === v)));
+      TELL.order({ side, list, o, v, trig, usd: !!T && T.cur === '$', stop: !!stop, warned: warn.length > 0 });
     };
     const paint = () => {
       const whole = !o.u || o.u === 'all' || o.u === 'half', inp = h('input', { inputmode: o.u === 'd' ? 'decimal' : 'numeric', 'aria-label': '금액', placeholder: '0', value: o.v, autocomplete: 'off', maxlength: '12' });
@@ -885,6 +985,7 @@ const JIYUN_PHOTO="data:image/webp;base64,UklGRphbAABXRUJQVlA4WAoAAAAQAAAAfwEA3w
     return out;
   };
   const planSheet = (x) => {
+    TELL.save(x);
     let cur = x.v && !hide ? x.v.toLocaleString('ko-KR') : ''; const n = nameOf(x.y), kr = (DIR.get(x.y) || {}).cur === '₩', foot = h('div', { style: { display: 'flex', flexDirection: 'column', gap: '8px' } }), inp = h('input', { inputmode: 'numeric', 'aria-label': '새 금액', value: cur, placeholder: '0', autocomplete: 'off', maxlength: '9' }), wrap = pre([1000, 3000, 5000, 10000, 20000, 30000].map((v) => h('button.chip', { 'data-p': v, 'aria-pressed': 'false', on: () => { buzz(); cur = inp.value = v.toLocaleString('ko-KR'); inp.half = false; live(); } }, open(v))));
     const live = () => { const v = amount(cur, 0), dot = /\./.test(cur), one = M.buy && M.buy.one, over = one > 0 && v > one, same = v === x.v, low = v > 0 && v < 1000, stop = !x.on && !x.day; wrap.querySelectorAll('[data-p]').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.p === v))); foot.replaceChildren(...[dot ? h('p.note', DOT) : null, low ? h('p.note', '1,000원부터 모을 수 있습니다.') : null, over ? h('p.note', `한 종목에 한 번 ${open(one)}까지 됩니다.`) : null, h('button.btn.m', { disabled: !!M.off || same || low || over || !v, on: () => send(ASK.plan(x.y, { u: 'w', v }), { plan: 1, text: `${n} 매일모으기 금액을 ${open(x.v)}에서 ${open(v)}으로 바꿉니다.` }) }, I('chat'), '채팅에서 바꾸기'), h('button.btn', { disabled: !!M.off, on: () => send(ASK.plan(x.y, stop ? 'on' : 'off'), { plan: 1, text: stop ? `${n} 매일모으기를 다시 시작합니다.` : `${n} 매일모으기를 멈춥니다.` }) }, stop ? '다시 모으기' : '이 종목 그만 모으기'), h('small', '채팅에서 한 번 더 확인하고 바뀝니다.')].filter(Boolean)); };
     inp.oninput = (e) => { cur = typed(e, 0); live(); };
@@ -934,7 +1035,7 @@ const JIYUN_PHOTO="data:image/webp;base64,UklGRphbAABXRUJQVlA4WAoAAAAQAAAAfwEA3w
     box.style.minHeight = ''; if (!R) { box.replaceChildren(cards, h('p.none', J && J.rows && Array.isArray(J.rows.d) && J.rows.d.length < 5 ? '상장한 지 얼마 안 돼 아직 그릴 자료가 모자랍니다.' : '이 종목의 차트를 지금 못 읽었습니다. 다른 종목은 위에서 고르실 수 있습니다.')); return near(); }
     box.replaceChildren(...[cards, late ? h('p.note', `${+L.date.slice(5, 7)}월 ${+L.date.slice(8)}일 종가까지 있는 자료입니다.`) : null, chartBox(R, a.unit, null, st.days, RANGE.filter(([d]) => !d || R.d.length > d * .6), (d) => { st.days = d; keep(); }),
       [L.rsi, L.dd52, L.gap200].every(Number.isFinite) ? h('div.st', [['1년 고점보다', pct(-Math.abs(L.dd52) * 100)], ['200일선보다', pct(L.gap200 * 100)], ['RSI', Math.round(L.rsi)]].map(([t, v]) => h('div.card', { style: { borderRadius: '16px' } }, h('small', t), h('b', v)))) : null, history(J.stats || a.stats, L.lv)].filter(Boolean));
-    near(); st.high = box.offsetHeight;
+    near(); st.high = box.offsetHeight; TELL.chart(a.name, R.d[R.d.length - 1], R.c, L.lv, L.zone, a.id);
   };
   const link = (u, re) => { if (!re.test(u)) return; if (HOST) return HOST.link(u); inside ? W.openLink(u) : window.open(u, '_blank', 'noopener,noreferrer'); };
   const news = async (box) => {
@@ -943,17 +1044,18 @@ const JIYUN_PHOTO="data:image/webp;base64,UklGRphbAABXRUJQVlA4WAoAAAAQAAAAfwEA3w
     const N = arr(n && n.items).filter((q) => /^https:\/\/news\.google\.com\//.test(q.link) && /^\d{4}-\d\d-\d\d/.test(q.time)), own = N.filter((q) => (DIR.get(symOf(q.symbol)) || {}).v), L = (own.length > 3 ? own : N).slice(0, 12);
     box.replaceChildren(...[head('증시상황'), V.length ? h('div.rail', V.map((v) => h('article.card.nw', h('div.sp', h('b', { style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, v.c), h('small.nb', day(v.date))), h('h3', String(v.title).replace(/^【.*?】\s*/, '').replace(/\s*-\s*\d{4}\/\d+\/\d+$/, '')), Array.isArray(v.summary) ? h('ul', v.summary.slice(0, 4).map((t) => h('li', String(t)))) : null, h('button.btn', { on: () => link('https://youtu.be/' + v.id, /^https:\/\/youtu\.be\/[\w-]{6,20}$/) }, I('play'), '영상 보기')))) : h('p.none', '새 영상이 없습니다.'), h('small', { style: { padding: '0 2px' } }, '요약은 자동 자막에서 추려 틀린 말이 섞일 수 있습니다.'),
       L.length ? [head(own.length > 3 ? '내 종목 뉴스' : '종목 뉴스'), h('div.card.list', L.map((q) => h('button.li', { on: () => link(q.link, /^https:\/\/news\.google\.com\//) }, h('div', h('b', { style: { whiteSpace: 'normal', lineHeight: '22px' } }, String(q.title)), h('span', `${q.label} · ${day(String(q.time))}`)), I('go', 'go'))))] : null].flat().filter(Boolean));
+    const rail = box.querySelector('.rail'); if (rail) TELL.news(rail, V);
   };
 
   /* 봇이 실어 보낸 한 종목 차트 */
-  const single = () => { const C = D.chart, R = C.rows, k = R.d.length - 1; return [D.say || C.say ? h('p', { style: { padding: '0 2px', fontWeight: 600 } }, C.say || D.say[1]) : null, chartBox(R, C.unit, C.avg, st.days, RANGE.filter(([d]) => !d || R.d.length > d * .6), (d) => { st.days = d; keep(); }), h('div.st', [['20일선보다', R.s20[k] ? pct((R.c[k] / R.s20[k] - 1) * 100) : '–'], ['200일선보다', R.s200[k] ? pct((R.c[k] / R.s200[k] - 1) * 100) : '–'], C.avg ? ['내 평단보다', pct((R.c[k] / C.avg - 1) * 100)] : ['RSI', Math.round(R.rsi[k])]].map(([t, v]) => h('div.card', { style: { borderRadius: '16px' } }, h('small', t), h('b', v))))]; };
+  const single = () => { const C = D.chart, R = C.rows, k = R.d.length - 1; TELL.chart(C.name, R.d[k], R.c, R.lv[k], R.z[k], C.id); return [D.say || C.say ? h('p', { style: { padding: '0 2px', fontWeight: 600 } }, C.say || D.say[1]) : null, chartBox(R, C.unit, C.avg, st.days, RANGE.filter(([d]) => !d || R.d.length > d * .6), (d) => { st.days = d; keep(); }), h('div.st', [['20일선보다', R.s20[k] ? pct((R.c[k] / R.s20[k] - 1) * 100) : '–'], ['200일선보다', R.s200[k] ? pct((R.c[k] / R.s200[k] - 1) * 100) : '–'], C.avg ? ['내 평단보다', pct((R.c[k] / C.avg - 1) * 100)] : ['RSI', Math.round(R.rsi[k])]].map(([t, v]) => h('div.card', { style: { borderRadius: '16px' } }, h('small', t), h('b', v))))]; };
 
   /* ── 뼈대 ── */
   const seen = {}, got = {}, pub = (n) => (seen[n] = seen[n] || (HOST ? HOST.pub(n) : fetch('/my-website/data/ungjup/' + n + '.json', { credentials: 'omit' }).then((r) => (r.ok ? r.json() : null))).catch(() => null).then((x) => { if (x) got[n] = 1; else delete seen[n]; return x; }));       // 못 읽은 것은 적어 두지 않고 다음에 다시
   const TABS = [['home', '홈', 'home', home], ['bal', '자산', 'pie', bal], ['ord', '주문', 'cart', ord], ['plan', '모으기', 'stack', plan], ['mkt', '시장', 'line', market]];
-  const draw = () => { const T = TABS.find((t) => t[0] === tab), m = $('#main'); plot = null; m.replaceChildren(h('section', (T ? T[3] : single)())); cart(); };
+  const draw = () => { const T = TABS.find((t) => t[0] === tab), m = $('#main'); plot = null; m.replaceChildren(h('section', (T ? T[3] : single)())); cart(); const t = TELL.tab(); if (t) VOICE.tell(...t); };
   const nav = () => { const L = M ? TABS : TABS.filter((t) => t[0] === 'bal' || t[0] === 'mkt'), n = M && M.pack && M.pack.rows.length ? M.pack.n : 0; $('#nav').replaceChildren(...L.map(([k, t, i]) => h('button', { 'aria-current': k === tab ? 'page' : null, on: () => { buzz(); show(k); } }, I(i), t, k === 'plan' && n ? h('u', { 'aria-label': `줍줍 제안 ${n}종목` }, n) : null))); $('#nav').hidden = false; };
-  const show = (k) => { if (k === 'chart') { k = 'mkt'; st.mk = 'c'; } if (k === 'news') { k = 'mkt'; st.mk = 'n'; } closeSheet(); tab = k; const t = TABS.find((x) => x[0] === k)[1]; $('#top h1').replaceChildren(...(k === 'home' ? [h('i', '이지'), '스탁'] : [t])); nav(); draw(); scrollTo(0, 0); };
+  const show = (k) => { if (k === 'chart') { k = 'mkt'; st.mk = 'c'; } if (k === 'news') { k = 'mkt'; st.mk = 'n'; } closeSheet(); VOICE.stop(); tab = k; const t = TABS.find((x) => x[0] === k)[1]; $('#top h1').replaceChildren(...(k === 'home' ? [h('i', '이지'), '스탁'] : [t])); nav(); draw(); scrollTo(0, 0); };
   const stamp = () => {                                                       // 봇이 값을 센 때(한국 시각). 한 시간이 넘으면 노란 점
     const m = /^(\d\d)\.(\d\d) (\d\d):(\d\d)$/.exec(D.at), b = $('#at'); if (!m) { b.hidden = true; return; }
     const now = new Date(Date.now() + 9 * 36e5), t = Date.UTC(now.getUTCFullYear(), m[1] - 1, +m[2], +m[3], +m[4]); let age = Math.round((now - t) / 6e4); if (age < -1440) age += 525600;
@@ -969,7 +1071,7 @@ const JIYUN_PHOTO="data:image/webp;base64,UklGRphbAABXRUJQVlA4WAoAAAAQAAAAfwEA3w
   look(); addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheet(); }); addEventListener('pagehide', VOICE.stop); document.addEventListener('visibilitychange', () => { if (document.hidden) VOICE.stop(); });
   (HOST ? Promise.resolve(HOST.text) : PRIVATE.text).then((t) => {
     if (!t) return fail();
-    D = DATA.read(t); M = D.m; DIR = directory(); $('#top').hidden = false; $('#eye').onclick = () => { hide = !hide; VOICE.stop(); talk = false; eye(); D.chart || keep(); }; eye(); stamp();
+    D = DATA.read(t); M = D.m; DIR = directory(); VOICE.button($('#vo'), (x) => I(x ? 'say' : 'mute'), () => draw()); $('#top').hidden = false; $('#eye').onclick = () => { hide = !hide; VOICE.stop(); eye(); D.chart || keep(); }; eye(); stamp();
     if (D.chart) { $('#top h1').textContent = D.chart.name; $('#eye').hidden = true; return draw(); }
     if (M && M.pack) st.pq = new Set(M.pack.rows.map((x) => x.y));
     const T = (M && M.tab) || '', first = { bal: 'bal', buy: 'ord', sell: 'ord', plan: 'plan', pack: 'plan', chart: 'chart', news: 'news' }[T]; if (T === 'sell') st.side = 's'; if (T === 'pack') st.plan = 'k';
