@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Telegram Mini App - Dot Character</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: linear-gradient(180deg, #1b2234 0%, #111624 100%);
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif;
+      color: #fff;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .topbar {
+      position: fixed;
+      top: 14px;
+      left: 16px;
+      right: 16px;
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      z-index: 10;
+    }
+    .tab-btn {
+      border: 1px solid rgba(255,255,255,0.18);
+      background: rgba(255,255,255,0.08);
+      color: rgba(255,255,255,0.75);
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: #4f7cff;
+      border-color: #6b91ff;
+      color: #fff;
+    }
+    #stage {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .controls {
+      position: fixed;
+      left: 16px;
+      right: 16px;
+      bottom: 22px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      z-index: 10;
+    }
+    .act-btn {
+      border: 1px solid rgba(255,255,255,0.2);
+      background: rgba(255,255,255,0.12);
+      backdrop-filter: blur(10px);
+      color: #fff;
+      padding: 10px 15px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .act-btn.active {
+      background: rgba(79, 124, 255, 0.85);
+      border-color: #88a8ff;
+    }
+    .act-btn:active { transform: scale(0.95); }
+    .hint {
+      position: fixed;
+      top: 56px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 12px;
+      color: rgba(255,255,255,0.62);
+      white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <button class="tab-btn active" data-opt="opt1">1안 · 전신 (16프레임)</button>
+    <button class="tab-btn" data-opt="opt2">2안 · 상반신 (8프레임)</button>
+  </div>
+  <div class="hint">캐릭터를 터치하면 바로 반응해요!</div>
+  <canvas id="stage"></canvas>
+  <div class="controls" id="controls"></div>
+
+  <script>
+    const tg = window.Telegram?.WebApp;
+    if (tg) {
+      tg.ready();
+      tg.expand();
+    }
+
+    const canvas = document.getElementById('stage');
+    const ctx = canvas.getContext('2d');
+    const controlsEl = document.getElementById('controls');
+
+    const CONFIG = {
+      opt1: {
+        src: './option1_4bit_sprite.png',
+        cols: 4,
+        rows: 4,
+        cw: 256,
+        ch: 288,
+        actions: {
+          idle: { label: '대기', frames: [0, 1, 2, 3, 1, 0], fps: 5, bounce: 3 },
+          wave: { label: '반갑게 인사', frames: [4, 5, 6, 7, 6, 7], fps: 8, bounce: 6 },
+          walk: { label: '활기차게 걷기', frames: [8, 9, 10, 11], fps: 9, bounce: 8 },
+          jump: { label: '신나서 점프', frames: [12, 13, 14, 15, 13, 14], fps: 9, bounce: 16 }
+        },
+        defaultAction: 'idle',
+        tapAction: 'jump'
+      },
+      opt2: {
+        src: './option2_4bit_sprite.png',
+        cols: 4,
+        rows: 2,
+        cw: 256,
+        ch: 256,
+        actions: {
+          idle: { label: '표정 · 깜빡임', frames: [0, 1, 2, 3, 1, 0], fps: 5, bounce: 3 },
+          wink: { label: '윙크', frames: [0, 4, 4, 3], fps: 6, bounce: 5 },
+          wave: { label: '손 흔들기', frames: [5, 6, 5, 6, 3], fps: 8, bounce: 7 },
+          heart: { label: '손하트', frames: [1, 7, 7, 7, 3], fps: 6, bounce: 6 }
+        },
+        defaultAction: 'idle',
+        tapAction: 'heart'
+      }
+    };
+
+    const images = {};
+    for (const [k, cfg] of Object.entries(CONFIG)) {
+      const img = new Image();
+      img.src = cfg.src;
+      images[k] = img;
+    }
+
+    let currentOpt = 'opt1';
+    let currentAction = 'idle';
+    let frameIndex = 0;
+    let frameTimer = 0;
+    let tapBurst = 0;
+    const particles = [];
+
+    function spawnParticles(x, y, emojiList) {
+      for (let i = 0; i < 6; i++) {
+        particles.push({
+          x: x + (Math.random() - 0.5) * 90,
+          y: y - 40 + (Math.random() - 0.5) * 40,
+          vx: (Math.random() - 0.5) * 45,
+          vy: -55 - Math.random() * 55,
+          life: 1.0,
+          text: emojiList[i % emojiList.length]
+        });
+      }
+    }
+
+    function renderControls() {
+      const cfg = CONFIG[currentOpt];
+      controlsEl.innerHTML = '';
+      for (const [key, act] of Object.entries(cfg.actions)) {
+        const btn = document.createElement('button');
+        btn.className = 'act-btn' + (key === currentAction ? ' active' : '');
+        btn.textContent = act.label;
+        btn.onclick = () => {
+          currentAction = key;
+          frameIndex = 0;
+          frameTimer = 0;
+          tapBurst = 0.8;
+          tg?.HapticFeedback?.impactOccurred?.('light');
+          renderControls();
+        };
+        controlsEl.appendChild(btn);
+      }
+    }
+
+    document.querySelectorAll('.tab-btn').forEach((btn) => {
+      btn.onclick = () => {
+        document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentOpt = btn.dataset.opt;
+        currentAction = CONFIG[currentOpt].defaultAction;
+        frameIndex = 0;
+        frameTimer = 0;
+        renderControls();
+      };
+    });
+
+    canvas.addEventListener('pointerdown', (e) => {
+      const cfg = CONFIG[currentOpt];
+      currentAction = cfg.tapAction;
+      frameIndex = 0;
+      frameTimer = 0;
+      tapBurst = 1.0;
+      tg?.HapticFeedback?.impactOccurred?.('medium');
+      spawnParticles(e.clientX, e.clientY, ['✨', '💖', '⭐']);
+      renderControls();
+    });
+
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = window.innerWidth * dpr;
+      canvas.height = window.innerHeight * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener('resize', resize);
+    resize();
+    renderControls();
+
+    let last = performance.now();
+    function loop(now) {
+      requestAnimationFrame(loop);
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+
+      const cfg = CONFIG[currentOpt];
+      const act = cfg.actions[currentAction];
+      const img = images[currentOpt];
+
+      frameTimer += dt;
+      const step = 1 / act.fps;
+      if (frameTimer >= step) {
+        frameTimer -= step;
+        frameIndex = (frameIndex + 1) % act.frames.length;
+      }
+
+      tapBurst = Math.max(0, tapBurst - dt * 2.2);
+
+      const W = window.innerWidth;
+      const H = window.innerHeight;
+      ctx.clearRect(0, 0, W, H);
+
+      const t = now / 1000;
+      const bob = Math.sin(t * act.fps * 0.9) * act.bounce + Math.sin(tapBurst * Math.PI) * 18;
+      const sway = currentAction === 'walk' ? Math.sin(t * 9) * 8 : Math.sin(t * 2.2) * 3;
+      const stretch = 1 + Math.sin(tapBurst * Math.PI) * 0.06;
+
+      const drawSize = Math.min(W * 0.72, H * 0.56);
+      const ratio = cfg.ch / cfg.cw;
+      const dw = drawSize;
+      const dh = drawSize * ratio;
+      const cx = W / 2 + sway;
+      const cy = H * 0.52 - bob;
+
+      // Ground shadow (for fullbody) or soft glow (for bust)
+      ctx.save();
+      ctx.fillStyle = currentOpt === 'opt1' ? 'rgba(0,0,0,0.38)' : 'rgba(79,124,255,0.18)';
+      ctx.beginPath();
+      const shadowScale = Math.max(0.7, 1 - bob / 120);
+      ctx.ellipse(W / 2 + sway * 0.5, H * 0.52 + dh * 0.48, dw * 0.24 * shadowScale, 14 * shadowScale, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      if (img.complete && img.naturalWidth > 0) {
+        const f = act.frames[frameIndex];
+        const col = f % cfg.cols;
+        const row = Math.floor(f / cfg.cols);
+
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        ctx.translate(cx, cy + dh / 2);
+        ctx.scale(2 - stretch, stretch);
+        ctx.drawImage(
+          img,
+          col * cfg.cw, row * cfg.ch, cfg.cw, cfg.ch,
+          -dw / 2, -dh, dw, dh
+        );
+        ctx.restore();
+      }
+
+      // Particles
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.life -= dt * 1.4;
+        if (p.life <= 0) {
+          particles.splice(i, 1);
+          continue;
+        }
+        ctx.save();
+        ctx.globalAlpha = p.life;
+        ctx.font = '22px sans-serif';
+        ctx.fillText(p.text, p.x, p.y);
+        ctx.restore();
+      }
+    }
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
