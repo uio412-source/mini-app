@@ -48,11 +48,11 @@ class Scripts(unittest.TestCase):
     def test_page_parts(self):
         """화면(easystock.html)이 찾는 말 토막이 모두 목록에 있는지"""
         page = (Path(__file__).parents[2] / "easystock.html").read_text("utf-8")
-        code = page[page.index("const TELL = "):page.index("/* ── 홈 ── */")] + page[page.index("const rate = (x) => ["):page.index("const say = (b) =>")]
+        code = page[(k := page.index("const TELL = ")):page.index("\n  })();", k)] + page[page.index("const rate = (x) => ["):page.index("const say = (b) =>")]
         code = re.sub(r"/\*.*?\*/|//[^\n]*|/[^/\n]*\|[^/\n]*/\.test|^ *'[^'\n]+':", "", code, flags=re.S | re.M)
-        wanted, have = set(re.findall(r"'([^'\n]*[가-힣][^'\n]*)'", code)), set(bank(json.loads((Path(__file__).parent / "names.json").read_text("utf-8"))))
+        wanted, have = {x for x in re.findall(r"'([^'\n]*)'", code) if re.search("[가-힣]", x)}, set(bank(json.loads((Path(__file__).parent / "names.json").read_text("utf-8"))))
         self.assertGreater(len(wanted), 50)
-        self.assertEqual(sorted(wanted - have - {"예요", "거래일치"}), [])
+        self.assertEqual(sorted(wanted - have - {"예요"}), [])
     def test_ask_chips(self):
         """'비서에게 묻기'의 칩마다 소리로 할 답이 있는지"""
         page = (Path(__file__).parents[2] / "easystock.html").read_text("utf-8")
