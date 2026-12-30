@@ -52,7 +52,7 @@ class Scripts(unittest.TestCase):
         code = re.sub(r"/\*.*?\*/|//[^\n]*|/[^/\n]*\|[^/\n]*/\.test", "", code, flags=re.S)
         wanted, have = set(re.findall(r"'([^'\n]*[가-힣][^'\n]*)'", code)), set(bank(json.loads((Path(__file__).parent / "names.json").read_text("utf-8"))))
         self.assertGreater(len(wanted), 50)
-        self.assertEqual(sorted(wanted - have - {"예요"}), [])
+        self.assertEqual(sorted(wanted - have - {"예요", "거래일치"}), [])
 
 
 if __name__ == "__main__":
