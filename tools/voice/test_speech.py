@@ -49,10 +49,17 @@ class Scripts(unittest.TestCase):
         """화면(easystock.html)이 찾는 말 토막이 모두 목록에 있는지"""
         page = (Path(__file__).parents[2] / "easystock.html").read_text("utf-8")
         code = page[page.index("const TELL = "):page.index("/* ── 홈 ── */")] + page[page.index("const rate = (x) => ["):page.index("const say = (b) =>")]
-        code = re.sub(r"/\*.*?\*/|//[^\n]*|/[^/\n]*\|[^/\n]*/\.test", "", code, flags=re.S)
+        code = re.sub(r"/\*.*?\*/|//[^\n]*|/[^/\n]*\|[^/\n]*/\.test|^ *'[^'\n]+':", "", code, flags=re.S | re.M)
         wanted, have = set(re.findall(r"'([^'\n]*[가-힣][^'\n]*)'", code)), set(bank(json.loads((Path(__file__).parent / "names.json").read_text("utf-8"))))
         self.assertGreater(len(wanted), 50)
         self.assertEqual(sorted(wanted - have - {"예요", "거래일치"}), [])
+    def test_ask_chips(self):
+        """'비서에게 묻기'의 칩마다 소리로 할 답이 있는지"""
+        page = (Path(__file__).parents[2] / "easystock.html").read_text("utf-8")
+        chips = re.findall(r"out\.push\(\['([^']+)', (?:async )?\(\) =>", page[page.index("const quiz = "):page.index("const ask = () =>")])
+        answers = page[page.index("const reply = {"):page.index("hello: ()")]
+        self.assertGreater(len(chips), 4)
+        self.assertEqual([c for c in chips if f"'{c}': " not in answers], [])
 
 
 if __name__ == "__main__":
