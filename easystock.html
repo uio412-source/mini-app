@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'sha256-lEcMbOnOs/QJSZjgj8KAF+5/4WtAkknyIBYpzY50ih0=' 'sha256-x9JAg3C/NKqiswPR18NokDL/TjC+dKXEsRCaZRMQNow=' https://telegram.org;style-src 'unsafe-inline';connect-src 'self';img-src 'self' data:;base-uri 'none';form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'sha256-lEcMbOnOs/QJSZjgj8KAF+5/4WtAkknyIBYpzY50ih0=' 'sha256-RrdVDFU/9HPJxK5jzMP4HZHDt6WNjuOz42AWnSwVjhg=' https://telegram.org;style-src 'unsafe-inline';connect-src 'self';img-src 'self' data:;base-uri 'none';form-action 'none'">
 <title>이지스탁</title>
 <style>/* 모양은 GPT의 'Mini 증권사' 화면(mini.css)을 따름. 거기 없던 어두운 모드, 비서 말풍선, 여러 종목 고르기, 줍줍LV 차트의 모양만 더함 */
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -1121,7 +1121,7 @@ const NEWS = (() => {
     out.push(h('div', { style: { marginTop: D.acc.length > 1 ? 0 : '12px' } }, line(D.acc.length > 1 ? `${A.label} 평가금액` : '평가금액', won(A.total)), R === null ? null : line('수익률', rateB(R)), A.fx === undefined ? null : line('환율 포함', A.fx === null ? '확인 불가' : rateB(A.fx)), A.pnl === null ? null : line('수익금', gain(A.pnl)), A.cash === null ? null : line('예수금', won(A.cash))));
     if (A.por.length > 1) out.push(h('div.chips', { style: { margin: '10px -4px 14px' } }, A.por.map((g) => { const l = all.filter((x) => x.por === g.k), v = sum(l, 'v'), c = sum(l.filter((x) => x.c), 'c'), w = sum(l, 'w'), z = l.filter((x) => x.z).length; return h('button.pc', { 'aria-pressed': String(st.por === g.k), on: () => { buzz(); st.por = st.por === g.k ? null : g.k; keep(); } }, h('small', g.short), h('b', won(v)), h('span', c ? rate(w / c * 100) : null, z ? h('span.tag.z1', `줍줍 ${z}`) : null)); })));
     if (st.por !== null && A.por[st.por].say) out.push(h('p', { style: { fontSize: '14px', marginBottom: '10px' } }, mask(A.por[st.por].say)));
-    if (!all.length) { out.push(h('p.none', '보유한 종목이 없어요.')); return [h('section.card', out), opsCard()]; }
+    if (!all.length) { out.push(A.cost ? lack('종목 목록이 이번 단추에는 실려 오지 않았어요.', 'bal') : h('p.none', '보유한 종목이 없어요.')); return [h('section.card', out), opsCard()]; }
     const up = mineL.filter((x) => x.r > 0), dn = mineL.filter((x) => x.r < 0), zo = mineL.filter((x) => x.z), F = { all: mineL, z: zo, up, dn };
     if (up.length + dn.length) out.push(h('div', { role: 'img', 'aria-label': `이익 ${up.length}종목, 손실 ${dn.length}종목` }, h('div.gl', up.length ? h('i', { style: { flex: up.length, background: 'var(--up)' } }) : null, dn.length ? h('i', { style: { flex: dn.length, background: 'var(--dn)' } }) : null), h('div.sp', { style: { marginTop: '4px' } }, h('small.up', `이익 ${up.length}`), h('small.dn', `손실 ${dn.length}`))));
     out.push(chips([['all', '전체', mineL.length], ['z', '줍줍 구간', zo.length], ['up', '이익', up.length], ['dn', '손실', dn.length]], st.flt, (k) => { st.flt = k; keep(); }));
