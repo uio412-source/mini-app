@@ -47,7 +47,7 @@ def record(text, path, speed=SPEED):
         if not len(loud) or float(np.abs(y).max()) < 0.05:
             continue
         y = y[max(0, loud[0] - int(rate * .015)):loud[-1] + int(rate * .03)]
-        if .07 * syllables < len(y) / rate < .3 * syllables + .45:
+        if (.1 if syllables > 9 else .07) * syllables < len(y) / rate < .3 * syllables + .45:
             x = y
             break
     if x is None:
