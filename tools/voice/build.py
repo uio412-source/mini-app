@@ -24,8 +24,13 @@ def pull(name):
         return json.load(r)
 
 
+# 되받아쓰기에서 다른 수로 들린 토막('십일만'이 '십이일만'처럼): 몇 번째 씨앗부터 만들지
+TAKE = {"십구만": 1, "십일만": 1, "삼십사만": 1, "십일": 1, "이십일": 1, "칠십일": 1}
+
+
 def name_of(text, speed=SPEED):
-    return hashlib.sha1(f"{VOICE}|{speed}|{STEPS}|{text}".encode()).hexdigest()[:14] + ".mp3"
+    take = f"|{TAKE[text]}" if text in TAKE else ""
+    return hashlib.sha1(f"{VOICE}|{speed}|{STEPS}|{text}{take}".encode()).hexdigest()[:14] + ".mp3"
 
 
 def record(text, path, speed=SPEED):
@@ -39,7 +44,7 @@ def record(text, path, speed=SPEED):
         _tts = (t, t.get_voice_style(voice_name=VOICE))
     tts, style = _tts
     syllables, x, rate = max(1, sum("가" <= c <= "힣" for c in text)), None, tts.sample_rate
-    for seed in range(8):
+    for seed in range(TAKE.get(text, 0), TAKE.get(text, 0) + 8):
         np.random.seed(seed)
         wav, _ = tts.synthesize(text, voice_style=style, lang="ko", total_steps=STEPS, speed=speed, silence_duration=0.18)
         y = np.asarray(wav, dtype=np.float32).reshape(-1)
