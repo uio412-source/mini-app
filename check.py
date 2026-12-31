@@ -3,7 +3,7 @@ import numpy as np
 from pathlib import Path
 sys.path.insert(0,'tools/voice'); import speech
 from faster_whisper import WhisperModel
-V=Path(sys.argv[1]); m=WhisperModel('small',device='cpu',compute_type='int8')
+V=Path(sys.argv[1]); m=WhisperModel('medium',device='cpu',compute_type='int8')
 def pcm(f): return np.frombuffer(subprocess.run(['ffmpeg','-v','error','-i',str(f),'-f','f32le','-ac','1','-ar','16000','-'],capture_output=True,check=True).stdout,dtype='<f4')
 def hear(x): return ' '.join(s.text.strip() for s in m.transcribe(x,language='ko',beam_size=5,condition_on_previous_text=False)[0])
 h=lambda t: re.sub(r'[^가-힣]','',speech.say(t))
@@ -21,5 +21,8 @@ def join(parts):
         if p not in B: print('   없음',p); continue
         o+= [cut(pcm(V/'b'/B[p][0])), np.zeros(int(16000*(.3 if re.search(r'[요다]$|, $',p) else .12 if p[0]=='@' else .015)))]
     return np.concatenate(o).astype(np.float32)
+bad=0
 for parts in json.load(open('cases.json')):
-    t=hear(join(parts)); want=' '.join(p.replace('@','') for p in parts); print(f'B {sim(want,t):.2f} 글: {want}\n   들림: {t}')
+    t=hear(join(parts)); want=' '.join(p.replace('@','') for p in parts)
+    if h(want)!=h(t): bad+=1; print(f'B 0. 글: {want} | 들림: {t}')
+print('B 0. 다르게 들린 것',bad)
