@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'sha256-lEcMbOnOs/QJSZjgj8KAF+5/4WtAkknyIBYpzY50ih0=' 'sha256-8GPFHYG3zMlZy2KPPBYovxt6FFOrmfHHBngQ1MwH0yw=' https://telegram.org;style-src 'unsafe-inline';connect-src 'self';img-src 'self' data:;base-uri 'none';form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'sha256-lEcMbOnOs/QJSZjgj8KAF+5/4WtAkknyIBYpzY50ih0=' 'sha256-x9JAg3C/NKqiswPR18NokDL/TjC+dKXEsRCaZRMQNow=' https://telegram.org;style-src 'unsafe-inline';connect-src 'self';img-src 'self' data:;base-uri 'none';form-action 'none'">
 <title>이지스탁</title>
 <style>/* 모양은 GPT의 'Mini 증권사' 화면(mini.css)을 따름. 거기 없던 어두운 모드, 비서 말풍선, 여러 종목 고르기, 줍줍LV 차트의 모양만 더함 */
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -215,6 +215,18 @@ details>div{padding-bottom:12px}
 .nw ul{margin:8px 0 12px;padding:0;list-style:none;color:var(--mut);font-size:14px;line-height:1.55}
 .nw li{position:relative;padding-left:13px;margin-top:5px}.nw li::before{content:"";position:absolute;left:0;top:9px;width:5px;height:5px;border-radius:50%;background:var(--pri)}
 
+/*NEWS-CSS*/
+.nr{align-items:flex-start;min-height:64px}
+.nr .grow>b{white-space:normal;font-size:15px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.nr>.go{margin-top:14px}
+.nr .mark{width:36px;height:36px;margin-top:3px;font-size:12px}
+.mark.tv{background:var(--soft);color:var(--pri)}
+.mark.tv .i{width:17px;height:17px}
+.nb2{display:flex;flex-wrap:wrap;gap:8px}
+.nb2 .btn .i,.sp>.btn .i{width:15px;height:15px}
+.end{display:block;margin-top:14px}
+.nw h3{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+/*/NEWS-CSS*/
 /* 고른 종목 묶음 */
 #cart{position:fixed;z-index:25;left:50%;bottom:20px;transform:translateX(-50%);width:min(calc(100% - 24px),560px);display:flex;align-items:center;gap:8px;padding:8px 8px 8px 16px;border-radius:18px;background:var(--dark);color:var(--ondark);box-shadow:var(--sh)}
 #cart b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -681,6 +693,37 @@ const Dot = (() => {
 })();
 
 
+/*NEWS-DATA*/
+/* 뉴스 자료: Mr.Stocks(my-website)가 모은 유튜브 채널의 새 영상 · 요약과 관심종목 기사. 같은 주소의 공개 파일이라 가진 종목은 아무 데도 보내지 않음.
+   모양이 틀린 줄은 버리고, 주소는 유튜브와 구글 뉴스만 받음. 글은 textContent로만 넣으므로 제목의 따옴표는 그대로 둠 */
+const NEWS = (() => {
+  const arr = (v) => (Array.isArray(v) ? v.filter((q) => q && typeof q === 'object') : []);
+  const txt = (v, n) => (typeof v === 'string' ? v.replace(/[\p{Cc}\p{Cf}\p{Co}\p{Cs}]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, n) : '');
+  const lines = (v) => (Array.isArray(v) ? v.map((t) => txt(t, 200)).filter(Boolean).slice(0, 4) : []);
+  const SHORT = { oson: '오선', orlando: '올랜도 킴', jieun: '이지은', wepoll: '위폴', supe: '수페TV', developmong: '디벨롭몽' }, HOW = { captions: '자동 자막 요약', chapters: '영상 목차', description: '채널 소개글' };
+  const at = (v) => { const m = /^(\d{4}-\d\d-\d\d) (\d\d:\d\d) UTC$/.exec(typeof v === 'string' ? v : ''), t = m ? Date.parse(`${m[1]}T${m[2]}:00Z`) : NaN; return Number.isFinite(t) ? t : null; };      // 자료를 만든 때
+  const home = (c) => (/^@[\w.\-]{3,30}$/.test(c.handle) ? 'https://www.youtube.com/' + c.handle : /^UC[\w-]{22}$/.test(c.channel_id) ? 'https://www.youtube.com/channel/' + c.channel_id : null);
+  const videos = (y, now) => arr(y && y.channels).map((c, i) => ({
+    k: /^[a-z]{2,20}$/.test(c.key) ? c.key : 'c' + i, n: SHORT[c.key] || txt(c.name, 10), full: txt(c.name, 40), go: home(c),
+    items: arr(c.items).filter((v) => /^[\w-]{11}$/.test(v.id) && /^\d{4}-\d\d-\d\d$/.test(v.date) && Date.parse(v.date) < now + 864e5 && txt(v.title, 9)).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)).slice(0, 6)
+      .map((v) => ({ id: v.id, d: v.date, t: txt(v.title.replace(/^【.*?】\s*/, '').replace(/\s*-\s*\d{4}\/\d+\/\d+$/, '') || v.title, 120), s: lines(v.summary), how: HOW[v.summarySource] || '' })),
+  })).filter((c) => c.n && c.items.length);
+  /* 언론사만 다른 같은 기사는 하나로: Mr.Stocks의 watchlist.js와 같은 규칙 */
+  const key = (t) => t.replace(/^\s*(\[[^\]]{1,12}\]|【[^】]{1,12}】)\s*/, '').replace(/\s*[｜|]\s*[^｜|]{1,30}$/, '').replace(/\s*外\s*$/, '').replace(/[^0-9A-Za-z가-힣]/g, '').toLowerCase();
+  const pairs = (k) => { const s = new Set(); for (let i = 0; i < k.length - 1; i++) s.add(k.slice(i, i + 2)); return s; };
+  const same = (a, b) => { if (a.key === b.key) return true; const [s, l] = a.key.length < b.key.length ? [a.key, b.key] : [b.key, a.key]; if (s.length >= 12 && l.includes(s)) return true; let hit = 0; for (const g of a.two) if (b.two.has(g)) hit++; return hit / (a.two.size + b.two.size - hit || 1) >= .5; };
+  const LABEL = { 'BTC.USD': '비트코인' };
+  const articles = (n, now) => {
+    const all = arr(n && n.items).filter((q) => typeof q.link === 'string' && q.link.length < 1200 && /^https:\/\/news\.google\.com\/[\w\-./?=&%]+$/.test(q.link) && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/.test(q.time) && Date.parse(q.time) < now + 36e5 && typeof q.symbol === 'string' && q.symbol.length < 16)
+      .map((q) => { const y = MARKET.symOf(q.symbol), t = txt(q.title, 160), k = key(t); return { y, n: LABEL[y] || txt(q.label, 24) || y, t, by: txt(q.source, 24).replace(/^https?:\/\/(www\.)?|\/$/g, ''), at: Date.parse(q.time), u: q.link, key: k, two: pairs(k) }; }).filter((q) => q.key).sort((a, b) => b.at - a.at);
+    const out = []; for (const q of all) { const s = out.find((o) => same(o, q)); if (!s) out.push({ ...q, ys: [q.y] }); else if (!s.ys.includes(q.y)) s.ys.push(q.y); } return out;
+  };
+  const pick = (list, each, max) => { const n = {}; return list.filter((q) => (n[q.y] = (n[q.y] || 0) + 1) <= each).slice(0, max); };      // 한 종목이 자리를 다 차지하지 않게
+  return { at, videos, articles, pick, CLIP: /^https:\/\/youtu\.be\/[\w-]{11}$/, HOME: /^https:\/\/www\.youtube\.com\/(@[\w.\-]{3,30}|channel\/UC[\w-]{22})$/, PRESS: /^https:\/\/news\.google\.com\/[\w\-./?=&%]+$/ };
+})();
+/*/NEWS-DATA*/
+
+
 /* 화면. 글은 모두 textContent로만 넣음(innerHTML 안 씀). 고른 것은 ASK가 지은 부탁 글로 채팅에 넘김. 주문이 되는 곳은 마지막 확인(final.js)의 단추 하나뿐 */
 (() => {
   const HOST = typeof DEMO === 'undefined' ? null : DEMO, W = HOST ? null : window.Telegram && window.Telegram.WebApp, inside = !!(W && W.platform && W.platform !== 'unknown');
@@ -843,7 +886,7 @@ const Dot = (() => {
     const { f, av } = HER, still = () => av.play({ action: 'idle' });
     f.onclick = () => { buzz(); if (talk) return; at = (at + 1) % L.length; p.textContent = L[at]; p.classList.remove('pop'); void p.offsetWidth; p.classList.add('pop'); av.act('leap', at % 2 ? 'heart' : 'star'); };
     if (fresh || !av.cv.isConnected) HER.come = 1;
-    Dot.wake(av); foot.append(h('button', { on: () => ask() }, I('chat'), `${NM}에게 묻기`));
+    Dot.wake(av); foot.append(h('button', { on: () => ask() }, I('chat'), `${NM}에게 묻기`), h('button', { on: () => { buzz(); toNews('y'); } }, I('play'), '뉴스'));
     VOICE.ready().then((ok) => { if (!ok) return; const b = h('button', { on: () => { if (VOICE.on()) { VOICE.stop(); talk = false; label(); return still(); } const T = aloud(brief()); talk = true; label(); av.play({ action: 'speak', line: T.join(' ') }); VOICE.say(T, () => { talk = false; label(); still(); }); } }), label = () => b.replaceChildren(I(talk ? 'stop' : 'say'), talk ? '그만 듣기' : '듣기'); label(); foot.append(b); });
     return h('div#brief', f, h('div.sayb', p, foot));
   };
@@ -856,6 +899,7 @@ const Dot = (() => {
     if (P && (P.done || P.next)) out.push(['매일모으기', () => [P.done ? `매일모으기는 ${P.done}.` : '', P.next ? `다음 모으기 시각: ${P.next}.` : '', P.enough ? (nights() === 0 ? '모으기에 쓸 달러가 모자라요.' : nights() === null ? `모으기에 쓸 달러는 ${P.enough} 넉넉해요.` : `모으기에 쓸 달러는 ${P.enough} 남아 있어요.`) : ''].filter(Boolean).join(' '), '모으기 보기', () => { st.plan = 'p'; show('plan'); }]);
     if (M && M.pack && M.pack.rows.length) out.push(['줍줍 제안', () => `줍줍 제안 ${M.pack.n}종목이 기다려요. 누르셔야만 사요.`, '제안 보기', () => { st.plan = 'k'; show('plan'); }]);
     if (M && M.hung) out.push(['걸린 주문', () => (M.hung.length ? `아직 체결되지 않은 주문이 ${M.hung.length}건 있어요.` : '걸린 주문은 없어요.'), M.hung.length ? '주문 보기' : null, () => { st.od = 'open'; show('ord'); }]);
+    out.push(['뉴스', newsSay, '뉴스 보기', () => toNews('y'), 1]);
     out.push(['시장', async () => { const x = assets(await pub('index')).slice(0, 3), d = x[0] && x[0].last.date; return x.length ? `${x.map((q) => `${q.name} 줍줍LV ${q.last.lv ?? '확인 불가'}${ZONE[q.last.zone] ? ` ${ZONE[q.last.zone]}` : ''}`).join(', ')}.${d ? ` ${day(d)} 종가로 셌어요.` : ''}` : '시장 자료를 지금 못 읽었어요.'; }, '시장 보기', () => { const a = assets(cache.index)[0]; if (a) openIdx(a); }, 1]);
     return out;
   };
@@ -864,7 +908,7 @@ const Dot = (() => {
     const S = M.split;
     return h('div.tiles', [
       ['pie', '운용현황', () => { closeSheet(); show('bal'); const o = $('#ops'); if (o) o.scrollIntoView({ block: 'start' }); }], ['cash', '예수금 · 환전', () => cashSheet()], ['bank', '파킹통장', () => (D.acc.some((x) => x.park) ? parkSheet() : send(ASK.view('park'), '파킹통장'))], ['coin', '비트스플릿', () => (S ? splitSheet() : send(ASK.view('split'), '비트스플릿'))],
-      ['play', '증시 소식', () => { closeSheet(); page('news'); }], ['doc', '오늘 보고', () => send(ASK.view('rep'), '오늘 보고')], ['chat', '글 메뉴', () => send(ASK.view('menu'), '글 메뉴')], ['gear', '설정', () => (M.set ? setSheet() : send(ASK.view('set'), '설정'))],
+      ['play', '뉴스', () => { closeSheet(); toNews('y'); }], ['doc', '오늘 보고', () => send(ASK.view('rep'), '오늘 보고')], ['chat', '글 메뉴', () => send(ASK.view('menu'), '글 메뉴')], ['gear', '설정', () => (M.set ? setSheet() : send(ASK.view('set'), '설정'))],
     ].map(([i, t, f]) => h('button', { on: () => { buzz(); f(); } }, I(i), t)));
   };
   const ask = () => {
@@ -932,13 +976,13 @@ const Dot = (() => {
   const found = (all, q) => all.filter((x) => (flat(x.n) + ' ' + flat(x.y) + ' ' + flat(x.e)).includes(q)).sort((a, b) => (flat(b.y) === q) - (flat(a.y) === q) || (flat(b.y).startsWith(q) - flat(a.y).startsWith(q)) || a.y.length - b.y.length);
   const searchBox = (now, label, fn) => { const i = h('input', { type: 'search', placeholder: label, 'aria-label': '종목 찾기', value: now, autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', enterkeyhint: 'search', maxlength: '50' }); i.oninput = () => fn(i.value); return h('label.search', I('find'), i); };
   const find = () => {
-    const T = M ? todo() : null, list = h('div'), top = h('div'), rest_ = h('section.card'), idx = h('section.card'), swap = () => { const s = !!st.mq || st.adding; top.hidden = s; rest_.hidden = s; idx.hidden = s; list.hidden = !s; if (s) results(list, st.mq ? 'find' : 'add'); else { list.replaceChildren(); results(body); } }, body = h('div');
+    const T = M ? todo() : null, list = h('div'), top = h('div'), rest_ = h('section.card'), idx = h('section.card'), nws = newsCard(), swap = () => { const s = !!st.mq || st.adding; top.hidden = s; nws.hidden = s; rest_.hidden = s; idx.hidden = s; list.hidden = !s; if (s) results(list, st.mq ? 'find' : 'add'); else { list.replaceChildren(); results(body); } }, body = h('div');
     top.append(...[briefCard(), T && T.b ? h('div.todo', h('small', '오늘 할 일'), h('h3', mask(T.t)), T.p ? h('p', mask(T.p)) : null, h('button.btn.m', { on: T.f }, T.b)) : null, head('주요 ETF', null, null, S.us ? `${day(S.us)} 종가` : ''), h('div.bench', ['VOO', 'QQQ', 'SCHD'].map(bench)), stale()].filter(Boolean));
-    const strip = h('div.chips', { style: { minHeight: '104px', marginBottom: 0 } }, h('p.none', '불러오고 있어요.')); idx.append(head('시장 줍줍LV', '증시 소식', () => page('news')), strip);
+    const strip = h('div.chips', { style: { minHeight: '104px', marginBottom: 0 } }, h('p.none', '불러오고 있어요.')); idx.append(head('시장 줍줍LV'), strip);
     pub('index').then((x) => { const L = assets(x); strip.replaceChildren(...(L.length ? L.map((q) => marketCard(q, () => openIdx(q))) : [h('p.none', '시장 자료를 지금 못 읽었어요.')])); });
     rest_.append(h('div.sp', h('h2', '종목 둘러보기'), M && M.sy ? h('button.btn.s', { on: () => { st.side = 'b'; page('many'); } }, I('many'), '여러 종목 사기') : h('small', '종가 기준')), body);
     const first = h('section.card', st.adding ? h('div.sp', { style: { marginBottom: '14px' } }, h('h2', '모을 주식 고르기'), h('button.txt', { on: () => { st.adding = false; st.mq = ''; show('plan'); } }, '취소')) : null, searchBox(st.mq, '종목 이름이나 기호로 찾기', (v) => { st.mq = v; st.lim = 16; swap(); }), top, list);
-    swap(); return [first, rest_, idx];
+    swap(); return [first, nws, rest_, idx];
   };
   const liked = () => { const box = h('div'); const s = h('section.card', h('h2', { style: { marginBottom: '14px' } }, '관심 주식'), likes.size ? searchBox(st.mq, '관심 주식에서 찾기', (v) => { st.mq = v; results(box, 'like'); }) : null, box); results(box, 'like'); return s; };
   const assets = (x) => (x && Array.isArray(x.assets) ? x.assets.filter((q) => q && q.last && typeof q.last === 'object' && typeof q.name === 'string' && /^[\w-]+$/.test(q.id) && /^\d{4}-\d\d-\d\d$/.test(q.last.date)) : []);
@@ -1008,17 +1052,52 @@ const Dot = (() => {
       [L.rsi, L.dd52, L.gap200].every(Number.isFinite) ? h('div.st', { style: { marginTop: '14px' } }, [['1년 고점보다', pct(-Math.abs(L.dd52) * 100, 1)], ['200일선보다', pct(L.gap200 * 100, 1)], ['RSI', Math.round(L.rsi)]].map(([t, v]) => h('div', h('small', t), h('b', v)))) : null, history(q.stats, L.lv));
   };
   const link = (u, re) => { if (!re.test(u)) return; if (HOST) return HOST.link(u); inside ? W.openLink(u) : window.open(u, '_blank', 'noopener,noreferrer'); };
+  /*NEWS-UI*/
+  /* ── 뉴스: 유튜브(영상 재생 · 채널 이동 · 요약)와 관심 뉴스 ── */
+  Object.assign(st, { nt: 'y', nc: 'all', nq: 'mine' });
+  const soon = (n) => Promise.race([pub(n), new Promise((ok) => setTimeout(ok, 12000, null))]);       // 답이 없으면 기다리지 않고 못 읽었다고 알림
+  const feed = () => Promise.all([soon('youtube_live'), soon('news')]).then(([y, n]) => { const N = NEWS.articles(n, clock()); return { V: NEWS.videos(y, clock()), N, own: N.filter((q) => q.ys.some((s) => (DIR.get(s) || {}).v || likes.has(s))), va: NEWS.at(y && y.updated), na: NEWS.at(n && n.updated) }; });
+  const kst = (t) => new Date(t + 9 * 36e5).toISOString(), since = (t) => { const m = Math.max(1, Math.round((clock() - t) / 6e4)); return m < 60 ? `${m}분 전` : m < 1440 ? `${Math.floor(m / 60)}시간 전` : day(kst(t)); };
+  const each = (V) => V.map((c) => ({ c, v: c.items[0] })).sort((a, b) => (a.v.d < b.v.d ? 1 : a.v.d > b.v.d ? -1 : 0));      // 채널마다 새 영상 하나
+  const play = (v) => link('https://youtu.be/' + v.id, NEWS.CLIP), tube = (c, l = '채널 이동') => (c.go ? h('button.btn.s.x', { 'aria-label': `${c.full} 유튜브 채널로 이동`, on: () => { buzz(); link(c.go, NEWS.HOME); } }, l, I('go')) : null);
+  const clip = (c, v, all) => h('article.nw', h('small', [all ? c.n : null, day(v.d), v.how].filter(Boolean).join(' · ')), h('h3', v.t), v.s.length ? h('ul', v.s.map((t) => h('li', t))) : null, h('div.nb2', h('button.btn.s', { 'aria-label': `영상 재생: ${v.t}`, on: () => { buzz(); play(v); } }, I('play'), '영상 재생'), all ? tube(c) : null));
+  const press = (q) => h('button.row.ln.nr', { on: () => { buzz(); link(q.u, NEWS.PRESS); } }, mark(q.y), h('span.grow', h('b', q.t), h('small', [q.n, since(q.at), q.by].filter(Boolean).join(' · '))), I('go', 'go'));
+  const late = (t, what) => (t && clock() - t < 36 * 36e5 ? h('small', `${since(t)}에 모았어요`) : h('p.note', t ? `${what} ${day(kst(t))}에 멈춰 있어요. 새 소식은 아직 못 받았어요.` : `${what} 언제 모은 것인지 확인하지 못했어요.`));
   const news = () => {
-    const box = h('div', wait()), arr = (v) => (Array.isArray(v) ? v.filter((q) => q && typeof q === 'object') : []);
-    Promise.all([pub('youtube_live'), pub('news')]).then(([y, n]) => {
-      if (!box.isConnected) return; if (!y && !n) return box.replaceChildren(h('p.none', '소식을 지금 못 읽었어요. 잠시 뒤 다시 열어 주세요.'));
-      const V = arr(y && y.channels).filter((c) => Array.isArray(c.items) && c.items[0]).map((c) => ({ c: String(c.name), ...c.items[0] })).filter((v) => /^[\w-]{6,20}$/.test(v.id) && /^\d{4}-\d\d-\d\d/.test(v.date)).sort((p, q) => (p.date < q.date ? 1 : -1));
-      const N = arr(n && n.items).filter((q) => /^https:\/\/news\.google\.com\//.test(q.link) && /^\d{4}-\d\d-\d\d/.test(q.time)), own = N.filter((q) => (DIR.get(MARKET.symOf(q.symbol)) || {}).v), L = (own.length > 3 ? own : N).slice(0, 12);
-      box.replaceChildren(...[V.length ? V.map((v) => h('article.nw', h('div.sp', h('small', v.c), h('small.nb', day(v.date))), h('h3', String(v.title).replace(/^【.*?】\s*/, '').replace(/\s*-\s*\d{4}\/\d+\/\d+$/, '')), Array.isArray(v.summary) ? h('ul', v.summary.slice(0, 4).map((t) => h('li', String(t)))) : null, h('button.btn.s', { on: () => link('https://youtu.be/' + v.id, /^https:\/\/youtu\.be\/[\w-]{6,20}$/) }, I('play'), '영상 보기'))) : h('p.none', '새 영상이 없어요.'), h('small', { style: { display: 'block', marginTop: '12px' } }, '요약은 자동 자막에서 추려 틀린 말이 섞일 수 있어요.'),
-        L.length ? [h('div.hr'), h('h2', { style: { marginBottom: '6px' } }, own.length > 3 ? '내 종목 뉴스' : '종목 뉴스'), L.map((q) => h('button.row.ln', { on: () => link(q.link, /^https:\/\/news\.google\.com\//) }, h('span.grow', h('b', { style: { whiteSpace: 'normal', fontSize: '15px' } }, String(q.title)), h('small', `${q.label} · ${day(String(q.time))}`)), I('go', 'go')))] : null].flat(3).filter(Boolean));
-    });
-    return h('section.card', h('button.back', { on: () => page(null) }, I('back'), '뒤로'), h('h2', '증시 소식'), box);
+    const box = h('div', wait()), again = (F) => { const c = box.querySelector('.chips'), x = c ? c.scrollLeft : 0; fill(F); const d = box.querySelector('.chips'); if (d) d.scrollLeft = x; };
+    const fill = (F) => {
+      const { V, N, own } = F, Y = st.nt === 'y', none = (t) => h('p.none', t); let body;
+      if (Y) {
+        const c = V.find((q) => q.k === st.nc); if (!c) st.nc = 'all';
+        body = !V.length ? none('영상을 지금 못 읽었어요. 잠시 뒤 다시 열어 주세요.') : [chips([['all', '전체'], ...V.map((q) => [q.k, q.n])], st.nc, (k) => { st.nc = k; again(F); }), late(F.va, '유튜브 요약이'),
+          c ? [h('div.sp', { style: { marginTop: '14px' } }, h('h2', c.full), tube(c)), c.items.map((v) => clip(c, v))] : each(V).map(({ c: q, v }) => clip(q, v, 1)), h('small.end', '요약은 영상을 만든 분의 의견이에요. 자동 자막에서 추린 말과 숫자는 틀릴 수 있어요.')];
+      } else {
+        const by = new Map(); N.forEach((q) => by.set(q.y, [q.n, (by.get(q.y) || [0, 0])[1] + 1])); if (st.nq === 'mine' && !own.length) st.nq = 'all'; if (!['mine', 'all'].includes(st.nq) && !by.has(st.nq)) st.nq = 'all';
+        const L = st.nq === 'mine' ? NEWS.pick(own, 2, 14) : st.nq === 'all' ? NEWS.pick(N, 2, 14) : N.filter((q) => q.ys.includes(st.nq));
+        body = !N.length ? none('뉴스를 지금 못 읽었어요. 잠시 뒤 다시 열어 주세요.') : [chips([...(own.length ? [['mine', '내 종목']] : []), ['all', '전체'], ...[...by].map(([y, [n]]) => [y, n])], st.nq, (k) => { st.nq = k; again(F); }), late(F.na, '뉴스가'), h('div', { style: { marginTop: '6px' } }, L.map(press)), h('small.end', 'Mr.Stocks 관심종목의 구글 뉴스예요. 거기 없는 종목은 나오지 않아요.')];
+      }
+      box.replaceChildren(...[seg([['y', '유튜브'], ['n', '관심 뉴스']], st.nt, (k) => { st.nt = k; fill(F); }, '뉴스 종류'), body].flat(4).filter(Boolean));
+    };
+    feed().then((F) => { if (box.isConnected) fill(F); });
+    return h('section.card', h('button.back', { on: () => page(null) }, I('back'), '뒤로'), h('h2', { style: { marginBottom: '14px' } }, '뉴스'), box);
   };
+  /* 첫 화면의 뉴스 네 줄: 새 영상 둘, 내 종목 기사 둘 */
+  const toNews = (t, k) => { st.nt = t; if (t === 'y') st.nc = k || 'all'; page('news'); };
+  const newsCard = () => {
+    const box = h('div', { style: { minHeight: '272px' } }, h('p.none', '불러오고 있어요.'));
+    feed().then(({ V, N, own }) => {
+      const L = [...each(V).slice(0, 2).map(({ c, v }) => h('button.row.ln.nr', { on: () => { buzz(); toNews('y', c.k); } }, h('span.mark.tv', I('play')), h('span.grow', h('b', v.t), h('small', `${c.n} · ${day(v.d)}`)), I('go', 'go'))), ...NEWS.pick(own.length ? own : N, 1, 2).map(press)];
+      box.style.minHeight = ''; box.replaceChildren(...(L.length ? L : [h('p.none', '뉴스를 지금 못 읽었어요. 잠시 뒤 다시 열어 주세요.')]));
+    });
+    return h('section.card', head('뉴스', '모두 보기', () => toNews('y')), box);
+  };
+  /* 비서의 뉴스 답: 제목과 건수만 말하고 풀이를 지어내지 않음 */
+  const newsSay = async () => {
+    const { V, N, own } = await feed(), a = each(V)[0], L = own.length ? own : N, n = new Map(); L.forEach((q) => n.set(q.n, (n.get(q.n) || 0) + 1));
+    if (!a && !L.length) return '뉴스를 지금 못 읽었어요. 잠시 뒤 다시 물어봐 주세요.';
+    return [a ? `가장 새 영상은 ${a.c.full}에서 ${day(a.v.d)}에 올렸어요. 제목은 “${a.v.t}”.` : '', L.length ? `${own.length ? '내 종목' : '관심종목'} 기사는 ${[...n].slice(0, 4).map(([t, k]) => `${t} ${k}건`).join(', ')}${n.size > 4 ? ` 등 ${n.size}종목` : ''}이 모였어요. 가장 새 기사는 “${L[0].t}”.` : ''].filter(Boolean).join(' ');
+  };
+  /*/NEWS-UI*/
 
   /* ── 창들: 운용현황 한 줄, 한 일, 스플릿, 걸린 주문, 예수금, 파킹통장, 설정 ── */
   const mixBar = (g) => { const [now, goal, lo, hi] = g; return [h('div.sp', h('span', '주식 비중'), h('b', `${now}%`)), h('div.gauge', { style: { background: lo != null && hi != null ? `linear-gradient(90deg,var(--line) ${lo}%,var(--ok) ${lo}%,var(--ok) ${hi}%,var(--line) ${hi}%)` : 'var(--line)' } }, h('i', { style: { left: `${Math.max(2, Math.min(98, now))}%` } })), h('div.ends', h('span', '0%'), h('span', goal == null ? '' : `목표 ${goal}%`), h('span', '100%'))]; };
