@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'sha256-lEcMbOnOs/QJSZjgj8KAF+5/4WtAkknyIBYpzY50ih0=' 'sha256-u1aRrluqxdQ2sx3WHKR/9snbrb6RVu7ucLppFpNsmCE=' https://telegram.org;style-src 'unsafe-inline';connect-src 'self';img-src 'self' data:;base-uri 'none';form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'sha256-lEcMbOnOs/QJSZjgj8KAF+5/4WtAkknyIBYpzY50ih0=' 'sha256-CVTgwYroot4GmOVPPVzuQNd+O/nhPDiY5CUsvET5PZA=' https://telegram.org;style-src 'unsafe-inline';connect-src 'self' https://easystock-relay.uio412-sites.workers.dev;img-src 'self' data:;base-uri 'none';form-action 'none'">
 <title>이지스탁</title>
 <style>/* 모양은 GPT의 'Mini 증권사' 화면(mini.css)을 따름. 거기 없던 어두운 모드, 비서 말풍선, 여러 종목 고르기, 줍줍LV 차트의 모양만 더함 */
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -48,6 +48,7 @@ b,strong{font-weight:710}svg{flex-shrink:0;display:block}
 #at{flex:none;display:flex;align-items:center;gap:6px;min-height:36px;padding:0 12px;border-radius:12px;background:var(--soft);color:var(--mut);font-size:13px;white-space:nowrap}
 #at .i{width:14px;height:14px;stroke-width:2.2}
 #at.old{background:var(--warn1);color:var(--warn)}
+#at.busy{background:var(--soft)}.big{transition:opacity .2s}.renew .big{opacity:.45}@media(prefers-reduced-motion:no-preference){#at.busy .i{animation:spin 1s linear infinite}}@keyframes spin{to{transform:rotate(360deg)}}
 #her{flex:none;width:44px;height:44px;border-radius:14px;overflow:hidden;display:flex;align-items:flex-end;justify-content:center;background:var(--sky)}
 #her canvas{flex:none}
 .dot{display:block;image-rendering:pixelated;image-rendering:crisp-edges;image-rendering:pixelated}
@@ -1172,26 +1173,66 @@ const NEWS = (() => {
   const HINT = () => HOW() || (!M ? null : M.go && tooOld() ? '화면의 값이 오래됐어요. 위의 시각을 눌러 새로 받으면 여기서 바로 낼 수 있어요.' : null);
   const TIP = () => (M && M.via === 'i' && CAN.has('g') ? '채팅 맨 아래 [Mini 증권사]로 열면 여기서 바로 낼 수 있어요.' : null);
   const deliver = (text) => W.sendData(text);
-  /*FRESH*/
-  /* 여실 때마다 새 숫자로: 단추에 실려 온 값이 FRESH분 넘게 묵었으면 '지금 값 받기'를 저절로 보냄. 그러면 텔레그램이 화면을 닫고, 봇이 아래 단추를 새 숫자로 바꿔 줌.
-     - 채팅 아래 [Mini 증권사]로 연 화면에서만(글 아래 단추는 보내는 길이 링크라 [시작]을 누르셔야 함).
-     - 맥이 꺼졌거나 거래소를 못 읽어 새 값이 안 오면 되풀이해서 닫지 않음: 잠깐은 있는 숫자를 그대로 보여 드림. 부탁한 때를 적어 두지 못하는 기기에서는 저절로 보내지 않음. */
-  const FRESH = 5, AGAIN = 10, WAIT = 1800, ASKED = 'easystock:asked';
-  const renew = () => {
-    const age = ageMin(); if (HOST || !inside || !M || M.via !== 'k' || D.chart || age === null || age < FRESH) return;
-    let last; try { last = (localStorage.getItem(ASKED) || '').split('|'); } catch (e) { return; }
-    const gap = (clock() - (+last[0] || 0)) / 6e4;
-    if (gap >= 0 && gap < (last[1] === D.at ? AGAIN : FRESH)) return toast('아직 새 숫자를 못 받았어요. 잠시 뒤 다시 눌러 주세요.');
-    sheet('새 숫자 받기', [hd(null, '새 숫자를 받아 올게요', `지금 화면은 ${ago().replace(' 조회', '')} 숫자예요`), h('p', '화면이 닫히고 채팅에 알림이 오면 [Mini 증권사]를 한 번 더 눌러 주세요.')], [h('button.btn', { 'data-stay': '', on: closeSheet }, '지금 숫자로 보기')]);
-    const s = $('#sheet'), stop = () => { if (s.isConnected) { closeSheet(); toast('저절로 받지 못했어요. 오른쪽 위 시각을 눌러 주세요.'); } };
-    setTimeout(() => {
-      if (!s.isConnected) return;
-      const mark = `${clock()}|${D.at}`;
-      try { localStorage.setItem(ASKED, mark); if (localStorage.getItem(ASKED) !== mark) return stop(); deliver(ASK.fresh(M.tab || 'home')); } catch (e) { return stop(); }
-      setTimeout(stop, 4000);
-    }, WAIT);
+  /*RELAY*/
+  /* 누르는 순간 새 숫자로: 화면이 열리면 단추에 실려 온 숫자를 먼저 보이고, 곧바로 맥에 물어 지금 숫자로 갈아 끼움.
+     - 사이에 있는 중계 서버(RELAY)는 잠긴 글을 건네기만 함. 여는 열쇠는 단추 주소의 '#' 뒤에만 있고 서버로는 가지 않음(보내는 것은 방 번호, 단추 번호, 잠근 물음).
+     - 물음에는 때와 한 번 쓰는 번호뿐. 주문은 여기로 다니지 않음.
+     - 못 받으면 있던 숫자를 그대로 두고, 묵은 숫자일 때만 그렇다고 알림. 열쇠가 없는 단추(중계를 켜지 않은 봇)에서는 아무것도 안 함. */
+  const RELAY = 'https://easystock-relay.uio412-sites.workers.dev', LATE = 14000, STALE = 5, AGAIN = 60000, REST = 2500, HEAR = 60000;
+  let KEY = null, getting = false, askedAt = 0, held = null, heldAt = 0, cameBack = false;
+  const from64 = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)), utf = (s) => new TextEncoder().encode(s);
+  const to64 = (b) => { let s = ''; for (const x of b) s += String.fromCharCode(x); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+  const inflate = async (s) => { const t = await new Response(new Blob([from64(s)]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text(); if (t.length > 200000) throw new Error('길이'); return t; };
+  /* 잠근 물음 하나 → 푼 답. 실패하면 까닭을 글로 던짐('503' 맥이 안 이어짐, 'late' 너무 오래 걸림, 'net' 줄이 끊김, 'old' 오래된 단추, 'stale' 거래소가 답하지 않음 …) */
+  const askMac = async () => {
+    const [room, kid, k64] = KEY, key = await crypto.subtle.importKey('raw', from64(k64), 'AES-GCM', false, ['encrypt', 'decrypt']);
+    const n = newId(), iv = crypto.getRandomValues(new Uint8Array(12)), stop = new AbortController(), late = setTimeout(() => stop.abort(), LATE);
+    const lock = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: utf(`easystock q ${kid}`) }, key, utf(JSON.stringify({ t: Math.floor(Date.now() / 1e3), n }))));
+    let a;
+    try {
+      const r = await fetch(RELAY + '/ask', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: `${room}.${kid}.${to64(iv)}${to64(lock)}`, credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer', redirect: 'error', signal: stop.signal });
+      a = r.ok ? await r.text() : r.status;
+    } catch (e) { throw new Error(stop.signal.aborted ? 'late' : 'net'); } finally { clearTimeout(late); }                 // 까닭은 글이 아니라 멈춘 것인지로 가림: 기기마다 글이 다름
+    if (typeof a === 'number') throw new Error(String(a));
+    a = from64(a); const got = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: a.slice(0, 12), additionalData: utf(`easystock a ${kid} ${n}`) }, key, a.slice(12))));
+    if (typeof got.d !== 'string') throw new Error(/^[a-z]{2,8}$/.test(got.e) ? got.e : '답');
+    return DATA.read(await inflate(got.d));
   };
-  /*/FRESH*/
+  /* 새 숫자로 갈아 끼움. 보고 계신 곳(탭, 보던 종목, 고른 종목, 뺀 제안)은 그대로. 새 목록에 없는 종목은 값 없이 옮김: 앞의 값에 새 시각이 붙지 않게 */
+  const swapIn = (d) => {
+    VOICE.stop(); talk = false;
+    const was = DIR, carry = (y) => { const x = was.get(y); if (!x || x.v) return false; DIR.set(y, x.pd ? x : { ...x, p: null }); return true; }, asked = new Set(M.pack ? M.pack.rows.map((x) => x.y) : []), tab0 = M.tab;
+    D = d; M = d.m; M.tab = tab0; NM = M.nm || NM; CAN = new Set(M.can || ''); DIR = directory();
+    if (M.pack) st.pq = new Set(M.pack.rows.map((x) => x.y).filter((y) => st.pq.has(y) || !asked.has(y)));
+    for (const y of [...st.pick]) if (!DIR.has(y) || (st.side === 's' && !DIR.get(y).v)) if (st.side !== 'b' || !carry(y)) st.pick.delete(y);
+    if (st.focus.y && !DIR.has(st.focus.y) && !Q(st.focus.y) && !carry(st.focus.y)) { leave(); st.focus = { y: 'QQQ' }; }
+    const y = window.scrollY; stamp(); nav(); if (sub !== 'news') keep(); if (narrow.matches ? document.body.classList.contains('viewing') : !st.focus.q) side(); scrollTo(0, y);
+  };
+  /* 창을 열어 두셨거나, 글자를 치시거나, 비서가 읽어 드리는 중이면 끝날 때까지 기다렸다가 갈아 끼움: 보시던 주문서의 값이 바뀌지 않게 */
+  const typing = () => { const e = document.activeElement; return !!e && /^(INPUT|SELECT|TEXTAREA)$/.test(e.tagName); };
+  const occupied = () => !!$('#over').firstChild || typing(), settle = () => { if (!held) return; if (occupied() || (VOICE.on() && Date.now() - heldAt < HEAR)) return void setTimeout(settle, 400); const d = held; held = null; swapIn(d); };
+  const renew = async (tap) => {
+    if (!KEY || getting) return; getting = true; cameBack = false; askedAt = Date.now(); stamp(); let why = '';
+    for (let i = 0; i < 2; i++) {                                               // 맥이 막 깨어났거나 줄이 끊긴 참이면 한 번만 더
+      const t0 = Date.now();
+      try { const d = await askMac(); if (!d.m || d.chart) throw new Error('답'); why = ''; const wait = !!held; held = d; if (!wait) { heldAt = Date.now(); settle(); } break; } catch (e) { why = String((e && e.message) || e); }
+      if (!/^(503|busy|net)$/.test(why) && !(why === '504' && Date.now() - t0 < 5000)) break;
+      if (i === 0) await new Promise((ok) => setTimeout(ok, REST));
+    }
+    getting = false; askedAt = Date.now(); stamp(); if (!why) return;
+    if (cameBack && /^(503|504|busy|late|net)$/.test(why)) return renew(tap);          // 받는 사이 화면을 접었다 펴셨으면 처음부터 한 번 더
+    if (tap === true && why !== 'stale' && !occupied()) return $('#at').ask();         // 눌러서 받으시려다 못 받으면 전처럼 채팅으로 부탁하는 창. 열어 두신 주문서는 덮지 않음
+    const age = ageMin(), t = ago().replace(' 조회', ''); if (tap !== true && age !== null && age < STALE) return;
+    toast(why === 'stale' ? `거래소가 답하지 않아 ${t} 숫자예요.` : why === 'old' ? '오래된 단추라 새 숫자를 못 받아요. 오른쪽 위 시각을 눌러 새로 받아 주세요.' : why === '503' ? `맥과 이어지지 않아 ${t} 숫자예요.` : `새 숫자를 못 받아 ${t} 숫자예요.`);
+  };
+  /* 열쇠는 받은 글에서 그대로 꺼냄(화면의 표로 바꾸는 동안 부호가 지워지므로) */
+  const relayOn = (text) => {
+    const m = !HOST && window.crypto && crypto.subtle && M && !D.chart && /"rl":"([\w-]{16})\.([0-9a-z]{4,9}[ki])\.([\w-]{22})"/.exec(text);
+    if (!m) return;
+    KEY = m.slice(1); renew(); narrow.addEventListener('change', () => { if (!narrow.matches && !st.focus.q) side(); });      // 안 보여 두고 온 옆 칸: 화면을 눕혀 다시 보이면 새 숫자로
+    document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (getting) cameBack = true; else if (Date.now() - askedAt > AGAIN) renew(); });
+  };
+  /*/RELAY*/
   const newId = () => { const b = new Uint8Array(12); crypto.getRandomValues(b); return btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_'); };
 
   /* 언제 나가는지: 봇이 실어 준 장 시간으로 셈 */
@@ -1369,8 +1410,8 @@ const NEWS = (() => {
   const back = () => { if ($('#over').firstChild) return closeSheet(); if (narrow.matches && document.body.classList.contains('viewing')) return leave(); if (sub) return page(null); if (st.adding) { st.adding = false; st.mq = ''; show('plan'); } };
   const stamp = () => {                                                       // 봇이 값을 센 때(한국 시각). 한 시간이 넘으면 노란 바탕
     const m = /^(\d\d)\.(\d\d) (\d\d):(\d\d)$/.exec(D.at), b = $('#at'), age = ageMin(); if (!m) { b.hidden = true; return; }
-    b.replaceChildren(age < 60 ? `${m[3]}:${m[4]}` : age < 1440 ? `${Math.floor(age / 60)}시간 전` : `${+m[1]}월 ${+m[2]}일`, I('again')); b.className = age >= 60 ? 'old' : ''; b.setAttribute('aria-label', `잔고는 ${+m[1]}월 ${+m[2]}일 ${m[3]}:${m[4]} 값. 누르면 지금 값으로 다시 받기`);
-    b.onclick = () => sheet('지금 값 받기', [hd(null, '지금 값 받기', `잔고와 주문은 ${+m[1]}월 ${+m[2]}일 ${m[3]}:${m[4]} 값이에요`), h('p', S.us ? `둘러보기의 시세는 ${S.live ? '날마다 새로 올라오는' : '넣어 온'} ${day(S.us)} 종가예요.` : '')], M ? [go('지금 값으로 다시 받기', ASK.fresh({ find: sub === 'many' ? (st.side === 'b' ? 'buy' : 'sell') : 'home', like: 'home', bal: 'bal', plan: st.plan === 'p' ? 'plan' : 'pack', ord: 'hung' }[tab] || 'home'), '지금 값으로 다시 열기', '.m', 'again'), HOW() ? h('small', HOW()) : null] : [h('small', '채팅에서 버튼을 다시 누르시면 지금 값으로 열려요.')]);
+    b.replaceChildren(age < 60 ? `${m[3]}:${m[4]}` : age < 1440 ? `${Math.floor(age / 60)}시간 전` : `${+m[1]}월 ${+m[2]}일`, I('again')); b.className = age >= 60 ? 'old' : ''; if (getting) { b.replaceChildren('받는 중', I('again')); b.className = 'busy'; } document.body.classList.toggle('renew', getting && age >= STALE); b.setAttribute('aria-label', `잔고는 ${+m[1]}월 ${+m[2]}일 ${m[3]}:${m[4]} 값. 누르면 지금 값으로 다시 받기`);
+    b.onclick = () => (KEY ? renew(true) : b.ask()); b.ask = () => sheet('지금 값 받기', [hd(null, '지금 값 받기', `잔고와 주문은 ${+m[1]}월 ${+m[2]}일 ${m[3]}:${m[4]} 값이에요`), h('p', S.us ? `둘러보기의 시세는 ${S.live ? '날마다 새로 올라오는' : '넣어 온'} ${day(S.us)} 종가예요.` : '')], M ? [go('지금 값으로 다시 받기', ASK.fresh({ find: sub === 'many' ? (st.side === 'b' ? 'buy' : 'sell') : 'home', like: 'home', bal: 'bal', plan: st.plan === 'p' ? 'plan' : 'pack', ord: 'hung' }[tab] || 'home'), '지금 값으로 다시 열기', '.m', 'again'), HOW() ? h('small', HOW()) : null] : [h('small', '채팅에서 버튼을 다시 누르시면 지금 값으로 열려요.')]);
   };
   const look = () => { const t = document.documentElement.dataset.theme, dark = HOST ? (t ? t === 'dark' : matchMedia('(prefers-color-scheme:dark)').matches) : inside ? W.colorScheme === 'dark' : matchMedia('(prefers-color-scheme:dark)').matches; document.documentElement.classList.toggle('dark', dark); if (can('6.1')) { const c = dark ? '#161b23' : '#ffffff'; W.setHeaderColor(c); W.setBackgroundColor(c); if (can('7.10') && W.setBottomBarColor) W.setBottomBarColor(c); } if (plot) plot.draw(); };
   const fail = () => { for (const q of ['#top', '#nav', '#wrap']) $(q).hidden = true; $('#over').replaceChildren(); $('#empty').hidden = false; };
@@ -1387,7 +1428,7 @@ const NEWS = (() => {
     show(first || (M ? 'find' : 'bal')); if (T === 'buy' || T === 'sell') page('many'); if (T === 'news') page('news'); if (!narrow.matches) side();
     if (M && T === 'split' && M.split) splitSheet(); if (M && T === 'set' && M.set) setSheet(); if (T === 'ops') { const o = (show('bal'), $('#ops')); if (o) o.scrollIntoView({ block: 'start' }); }
     if (T === 'chart') pub('index').then((x) => { const a = assets(x)[0]; if (a && !st.focus.q && tab === 'find') openIdx(a); });
-    renew();
+    relayOn(t);
     /* 날마다 올라온 시세가 오면 갈아 끼움. 주문서를 쓰는 중이거나 글자를 치는 중이면 그대로 두고 다음에 그릴 때 반영 */
     MARKET.live(pub).then(() => { if (document.activeElement && document.activeElement.tagName === 'INPUT') return; const y = window.scrollY; if (!$('#over').firstChild && sub !== 'news') { keep(); if (narrow.matches ? document.body.classList.contains('viewing') : !st.focus.q) side(); scrollTo(0, y); } });
   }).catch((e) => { if (HOST) console.error(e); fail(); });
